@@ -19,6 +19,24 @@ function toLocalDate(iso: IsoDateType): Date {
   return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
 }
 
+/**
+ * A `Date` back to `YYYY-MM-DD`, reading the LOCAL calendar fields.
+ *
+ * The inverse of `toLocalDate`, and it exists for the same reason. A date picker hands
+ * back local midnight; `date.toISOString().slice(0, 10)` converts that to UTC first, so
+ * everywhere west of Greenwich a traveller who clicks the 12th sends the 11th. Nothing
+ * about that failure is visible in a test run in UTC, which is most of them.
+ *
+ * This is the ONLY sanctioned way to turn a picked `Date` into a stored date.
+ */
+export function toIsoDate(date: Date): IsoDateType {
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
+
 /** `2026-04-12` → `12 Apr 2026`. The unambiguous form: the month is never a number. */
 export function formatDate(iso: IsoDateType, locale = 'en-IE'): string {
   return toLocalDate(iso).toLocaleDateString(locale, {

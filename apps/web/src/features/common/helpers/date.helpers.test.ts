@@ -6,6 +6,7 @@ import {
   formatDateRange,
   formatGuests,
   formatNights,
+  toIsoDate,
 } from './date.helpers.ts';
 
 describe('date.helpers', () => {
@@ -54,6 +55,23 @@ describe('date.helpers', () => {
     it('says "guest" for one and "guests" for the rest', () => {
       expect(formatGuests(1)).toBe('1 guest');
       expect(formatGuests(3)).toBe('3 guests');
+    });
+  });
+
+  describe('toIsoDate', () => {
+    it('reads the local calendar fields, not the UTC ones', () => {
+      // A date picker hands back LOCAL midnight. `toISOString().slice(0, 10)` on this
+      // exact value returns the 11th anywhere west of Greenwich — the bug this helper
+      // exists to make unavailable.
+      expect(toIsoDate(new Date(2026, 3, 12))).toBe('2026-04-12');
+    });
+
+    it('pads month and day, so the string is always sortable', () => {
+      expect(toIsoDate(new Date(2026, 0, 5))).toBe('2026-01-05');
+    });
+
+    it('round-trips with the formatters, which parse the same way', () => {
+      expect(formatDate(toIsoDate(new Date(2026, 11, 31)))).toBe('31 Dec 2026');
     });
   });
 });

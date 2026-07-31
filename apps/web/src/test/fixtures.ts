@@ -1,6 +1,8 @@
 import type { FavoriteWithStayModel } from '@calator/schemas/favorite';
-import type { StayModel } from '@calator/schemas/stay';
-import type { UserModel } from '@calator/schemas/user';
+import type { ReviewWithAuthorModel } from '@calator/schemas/review';
+import type { StayDetailModel, StayModel } from '@calator/schemas/stay';
+import type { PublicUserModel, UserModel } from '@calator/schemas/user';
+import { REVIEW_STATUS } from '@calator/schemas/constants';
 
 /**
  * Domain objects for tests, built from the schemas rather than typed by hand.
@@ -58,5 +60,47 @@ export function makeFavorite(stay: StayModel = makeStay()): FavoriteWithStayMode
     stayId: stay.id,
     createdAt: '2026-02-01T00:00:00.000Z',
     stay,
+  };
+}
+
+export function makePublicUser(overrides: Partial<PublicUserModel> = {}): PublicUserModel {
+  return {
+    id: 'usr_john',
+    name: 'John Doe',
+    avatarUrl: 'https://example.com/john.jpg',
+    ...overrides,
+  };
+}
+
+export function makeReview(overrides: Partial<ReviewWithAuthorModel> = {}): ReviewWithAuthorModel {
+  return {
+    id: 'rev_123',
+    // Both of these come from the factories rather than being retyped, so a test that
+    // overrides the stay id keeps its review attached to it.
+    stayId: makeStay().id,
+    authorId: makePublicUser().id,
+    rating: 5,
+    body: 'Amazing stay! The location was perfect and the host was very welcoming.',
+    // The value map, not the string: the moderation states are declared once, and a
+    // literal here is a second copy of them that no rename would ever reach.
+    status: REVIEW_STATUS.published,
+    createdAt: '2026-02-15T00:00:00.000Z',
+    author: makePublicUser(),
+    ...overrides,
+  };
+}
+
+export function makeStayDetail(overrides: Partial<StayDetailModel> = {}): StayDetailModel {
+  const stay = makeStay();
+
+  return {
+    ...stay,
+    summary: {
+      stayId: stay.id,
+      summary: 'A charming apartment in the heart of Lisbon.',
+      highlights: ['Great location', 'Clean and comfortable', 'Friendly host'],
+      vibeTags: ['Historic', 'Cozy', 'Central'],
+    },
+    ...overrides,
   };
 }

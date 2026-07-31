@@ -18,13 +18,14 @@ function renderHeader() {
 }
 
 describe('AppHeader', () => {
-  it('leaves h1 to the page, because it is rendered above every one of them', () => {
+  it('owns the h1 on behalf of every page under it', () => {
     renderHeader();
 
-    // `<h1>` is reserved for the brand and there is one per page — but a layout-level
-    // `<h1>` would give every page two or none. The welcome gate is the page whose
-    // SUBJECT is the brand, so it owns the heading; here the mark is a link.
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    // `<h1>` is reserved for the brand, one per page, and everything else starts at
+    // `<h2>`. Those two rules only hold together if the brand heading is rendered once in
+    // the layout: pages that bring their own would each be a second one. So the mark is
+    // the `<h1>`, and it is still the link home.
+    expect(screen.getByRole('heading', { level: 1, name: 'Călător' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Călător' })).toHaveAttribute('href', '/stays');
   });
 
@@ -34,7 +35,9 @@ describe('AppHeader', () => {
     // Without `lang`, a screen reader pronounces the `ă` with English phonemes. The
     // diacritic is real in the UI and never in an identifier — both directions of the
     // same naming rule.
-    expect(screen.getByText('Călător')).toHaveAttribute('lang', 'ro');
+    // Asserted on the heading rather than on the link inside it: `lang` belongs on the
+    // element that spans the foreign word, and the whole heading is that word.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('lang', 'ro');
   });
 
   it('carries the theme toggle and the account menu, and nothing else', () => {

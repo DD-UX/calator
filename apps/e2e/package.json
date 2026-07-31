@@ -1,13 +1,12 @@
 {
   "name": "e2e",
-  "version": "0.3.2",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Playwright: the golden path and the guardrails, in a real browser.",
   "scripts": {
     "//": "Deliberately NOT named `test`: `pnpm test` is turbo's unit-test task, and the e2e suite must not ride along with it.",
-    "//pass-with-no-tests": "Scaffolding affordance: the suite lands in a later phase and Playwright exits 1 on an empty run. REMOVE this flag with the first spec, or the job goes green having tested nothing.",
-    "e2e": "playwright test --pass-with-no-tests",
+    "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "report": "playwright show-report"
   },

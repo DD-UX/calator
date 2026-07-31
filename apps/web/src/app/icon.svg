@@ -1,0 +1,37 @@
+<!--
+  The brand mark, hand-drawn as paths rather than typeset.
+
+  A `<text>` element would render in whatever face the consumer happens to have — and the
+  one glyph this brand cannot afford to lose is the breve over the `a`. Drawing it means
+  the diacritic survives a favicon cache, an RSS reader and a bookmark bar identically.
+
+  Colours are the classic theme's `--cal-accent` (#0f6b62) and `--cal-ink-inverted`
+  (#fdfaf5), copied as literals on purpose: an SVG served as a static asset gets no
+  stylesheet, so there is no `var()` to resolve. Classic is the right default here — a
+  favicon sits in browser chrome, which is light far more often than not.
+-->
+<!--
+  No `width`/`height` attributes: Next reads them to fill in the `sizes` of the emitted
+  `<link rel="icon">`, and pinning a vector to `32x32` tells a browser not to use it for
+  the 180px touch icon it is perfectly capable of drawing. With only a `viewBox`, Next
+  emits `sizes="any"`.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#0f6b62" />
+  <!-- The breve: the product is Călător, and this is the half of the name people drop. -->
+  <path
+    d="M12.4 5.2 Q16 9.6 19.6 5.2"
+    fill="none"
+    stroke="#fdfaf5"
+    stroke-width="2.2"
+    stroke-linecap="round"
+  />
+  <!-- The C, opened to the right so it reads as a letter and not as a ring. -->
+  <path
+    d="M20.8 12.3 A7.5 7.5 0 1 0 20.8 23.8"
+    fill="none"
+    stroke="#fdfaf5"
+    stroke-width="3.4"
+    stroke-linecap="round"
+  />
+</svg>

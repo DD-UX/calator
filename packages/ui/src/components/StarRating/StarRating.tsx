@@ -1,3 +1,7 @@
+'use client';
+
+// Renders `motion.*` elements and calls `useId` — client features both. See Button.tsx
+// for the full story of why an inherited boundary is not a declared one.
 import { Star } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useId } from 'react';

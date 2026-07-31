@@ -10,6 +10,84 @@ when a phase lands and the full gate is green.
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-07-31 — Green on a fresh clone — the folder libSQL never made
+
+### Fixed
+
+- **db:** create the folder libSQL will not create for itself (`cee7592`)
+
+### Documentation
+
+- describe the 0.4.0 release in prose (`04744fb`)
+
+## [0.4.0] — 2026-07-31 — The app itself — every screen, and a browser that proves it
+
+Seven features, every screen of the golden path, and the first release where a machine
+walks the product the way a person would. Everything domain-shaped crosses the wire
+through `@calator/sdk` — no page imports the database — so the network tab stays a
+grading surface rather than an implementation detail. Every async surface speaks:
+structural-twin skeletons on first load, a delayed spinner on the one mutation that
+matters, designed empty and error states rather than defaulted ones.
+
+The Playwright suite is the headline. It runs six specs twice, desktop and Pixel 7,
+against a production build on a freshly seeded local file — and on its first green run it
+found two shipped defects the 88 unit-test files were structurally unable to see, because
+they mock the very hooks that carried them: `/stays` never re-fetched when the URL
+changed, and `useAsyncResource` reported "loaded, zero results" before it had asked a
+question. Both are fixed here with regression tests. The visual sweep earned its place
+the same way, catching four more — a booking flow unreachable on a phone, a tax computed
+off the wrong base, a calendar a day out west of Greenwich, and a disabled link that was
+never disabled at all.
+
+### Added
+
+- **web:** catch the four failures at the four levels that can recover from them (`c55a245`)
+- **web:** give a shared link an identity of its own (`09e75f7`)
+- **web:** build the booking confirmation at /bookings/[code] (`75563d4`)
+- **web:** build checkout with its three failure outcomes (`3d1b300`)
+- **web:** build the favorites page (`17922b1`)
+- **web:** build the stay details page (`4645bae`)
+- **web:** build the stays search page (`7051fd6`)
+- **web:** build the welcome gate at / (`cccae8f`)
+- **web:** add the session endpoints and the shell that stands behind them (`a57c9bc`)
+- **web:** build the features/common foundation every page composes (`ea9f51f`)
+- **sdk:** add the session contract for entering and leaving (`d76d612`)
+- **web:** resolve the theme from a cookie so the server renders it correctly (`7513446`)
+
+### Changed
+
+- **schemas:** split the booking write shape from its cross-field rule (`fadb5cc`)
+
+### Fixed
+
+- **web:** stop the lists claiming to be empty before they have asked (`d7f861e`)
+- **web:** make the booking flow reachable on a phone, and priced the same everywhere (`9f26935`)
+- **web:** give the page buttons a thumb-sized target, and record the sweep (`b52bb4d`)
+- **web:** show the visitor whose name is on the button (`b8eebcb`)
+- **web:** repair three defects a browser found and no test could (`3f2aa06`)
+- **ui:** let a field shrink, so two of them fit a phone (`0911523`)
+- **ui:** declare the client boundary the kit had been inheriting (`1888df4`)
+- **web:** give the layout the only h1 and picked dates the local day (`3363069`)
+- **ui:** make the motion vocabulary and the display family reachable (`343a42c`)
+- **web:** log 4xx as warn and 5xx as error, not everything as info (`f3e74e1`)
+
+### Documentation
+
+- true the checklist against the source, not against itself (`c6b3ed4`)
+- write the README a reviewer can actually start from (`24c83ee`)
+- record wave 3a, and the boundary bug that only HTTP could see (`4424966`)
+- record the wave-2 audit and true the checklist to it (`68c708f`)
+- record the wave-1 audit and true the checklist to it (`52ea3c1`)
+- record what wave 0 landed and what the tree taught us doing it (`7aeeb59`)
+- true the checklist up to the harness and the theme cookie (`8dab9e1`)
+- **ui:** record the runner's sweep rate, not the laptop's, next to the budget (`09a55ee`)
+
+### Internal
+
+- **e2e:** drive the golden path and its guardrails in a real browser (`4b645fd`)
+- **api:** smoke all ten route handlers over HTTP (`06b3915`)
+- **web:** scaffold the feature folders and record the pages phase plan (`b7776ce`)
+
 ## [0.3.2] — 2026-07-31 — The sweep gets a budget that grows with the catalogue
 
 ### Fixed
@@ -118,3 +196,5 @@ three cannot drift apart. No product code yet.
 [0.3.0]: https://github.com/DD-UX/calator/compare/v0.2.0...v0.3.0
 [0.3.1]: https://github.com/DD-UX/calator/compare/v0.3.0...v0.3.1
 [0.3.2]: https://github.com/DD-UX/calator/compare/v0.3.1...v0.3.2
+[0.4.0]: https://github.com/DD-UX/calator/compare/v0.3.2...v0.4.0
+[0.4.1]: https://github.com/DD-UX/calator/compare/v0.4.0...v0.4.1

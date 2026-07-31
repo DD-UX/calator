@@ -1,7 +1,3 @@
-import { BLOCKING_BOOKING_STATUS, toBlockedRangesByStay } from '~/server/availability.helpers.ts';
-import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
-import { badRequest } from '~/server/response.helpers.ts';
-import { withRoute } from '~/server/route.helpers.ts';
 import { and, asc, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
@@ -11,6 +7,11 @@ import { blockedDates, bookings, stays } from '@calator/db/schema';
 import { StaysQuerySchema } from '@calator/schemas/api';
 import { STAY_SORT } from '@calator/schemas/constants';
 import { isRangeAvailable } from '@calator/schemas/date-range';
+
+import { BLOCKING_BOOKING_STATUS, toBlockedRangesByStay } from '~/server/availability.helpers.ts';
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { badRequest } from '~/server/response.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 
 /**
  * GET /api/stays — paginated search with optional filters.

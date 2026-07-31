@@ -91,9 +91,19 @@ catalog:
   sonner: ^2.0.7
   lucide-react: ^1.28.0
 
+  # --- forms ---
+  # Uncontrolled by default, so typing in one field does not re-render the form. The
+  # alternative is `useState` per field plus hand-rolled touched/dirty/submitting state
+  # and hand-wired `aria-invalid`/`aria-describedby` — which is how a form ends up
+  # validating differently from the endpoint that parses it.
+  react-hook-form: ^7.71.1
+  # The bridge that makes the SAME zod schema the endpoint parses also be the form's
+  # validator. Without it there are two definitions of "valid" and they drift.
+  '@hookform/resolvers': ^5.2.4
+
   # --- testing ---
   vitest: ^4.1.10
-  '@testing-library/react': ^16.3.0
+  '@testing-library/react': ^16.3.2
   # jest-dom earns its place on one matcher family: `toHaveAccessibleName` and
   # `toHaveAccessibleDescription` implement the accessible-name computation algorithm.
   # That algorithm is what this design system's tests are actually asserting on, and
@@ -108,7 +118,7 @@ catalog:
   '@playwright/test': ^1.62.1
   '@axe-core/playwright': ^4.11.1
   vite: ^8.2.0
-  jsdom: ^26.0.0
+  jsdom: ^26.1.0
 
   # --- storybook ---
   # Storybook 9 dissolved `addon-essentials` into core and moved the CSF types onto the

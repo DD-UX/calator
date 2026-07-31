@@ -1,7 +1,8 @@
-import { withRoute } from '~/server/route.helpers.ts';
 import { NextResponse } from 'next/server';
 
 import type { HealthResponseType } from '@calator/schemas/api';
+
+import { withRoute } from '~/server/route.helpers.ts';
 
 /**
  * GET /api/health — liveness check.

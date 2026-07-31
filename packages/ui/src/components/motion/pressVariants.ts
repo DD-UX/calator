@@ -1,3 +1,9 @@
+'use client';
+
+// Exports hooks that call `useReducedMotion`. Marking the module is safe as well as
+// correct here: PRESS/TAP/NO_PRESS are consumed only by client components (in the kit and
+// in apps/web alike), so nothing on the server side ever reads these constants — which it
+// could not, since every export of a 'use client' module arrives there as a reference.
 import { useReducedMotion } from 'motion/react';
 
 /**

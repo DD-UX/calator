@@ -1,6 +1,6 @@
 {
   "name": "@calator/db",
-  "version": "0.3.2",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Drizzle + libSQL: tables, migrations, deterministic seed. Local file by default, Turso for deploy.",

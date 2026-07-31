@@ -53,9 +53,18 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
  *
  * A fixed larger number would only move the cliff. Budgeting per story means adding
  * components can never quietly walk the suite back into a timeout: the allowance grows
- * with the work. 2s is about eight times the observed rate, which is headroom for a slow
- * shared runner while still being low enough that a genuine hang (a story that never
- * settles) fails in minutes instead of sitting until the job is killed.
+ * with the work.
+ *
+ * Both rates are recorded because only one of them is the rate that matters, and it is
+ * not the convenient one: the GitHub runner sweeps at ~0.73s a story (78s per test),
+ * roughly three times slower than this laptop. So 2s buys ~2.7x headroom where the
+ * suite actually runs, not the ~8x it appears to buy locally — and it also settles the
+ * diagnosis, because 78s against the old 30s limit was never marginal on CI. It could
+ * not have passed there. Size this constant against the slower number if it is ever
+ * revisited; measuring on a laptop is what produced the original 29.7s-of-30s cliff.
+ *
+ * The ceiling is still low enough that a story which never settles fails in minutes
+ * rather than sitting until the job's 15-minute cap kills it.
  */
 const AXE_BUDGET_MS_PER_STORY = 2_000;
 

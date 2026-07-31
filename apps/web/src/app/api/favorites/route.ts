@@ -1,11 +1,12 @@
-import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
-import { getCurrentUserId } from '~/server/identity.helpers.ts';
-import { withRoute } from '~/server/route.helpers.ts';
 import { desc, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
 import type { FavoritesResponseType } from '@calator/schemas/api';
 import { favorites, stays } from '@calator/db/schema';
+
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { getCurrentUserId } from '~/server/identity.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 
 /**
  * GET /api/favorites — fetch the current user's favorites, with the stays joined.

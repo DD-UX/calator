@@ -34,6 +34,25 @@ export interface RequestContextType {
 }
 
 /**
+ * Maps an HTTP status onto the level the completion line is logged at.
+ *
+ * The level is the only field an operator can filter a log stream on cheaply — `level>=40`
+ * has to mean "something a client saw as a failure", or the levels are decoration. Logging
+ * every completion at `info` (which this did) made a 404 storm and a healthy hour look
+ * identical until you parsed the `status` field of every line.
+ *
+ * 5xx is `error` even though `logRequestError` already logged the stack: that call only
+ * happens for an unhandled *throw*, so a handler that deliberately returns a 500 would
+ * otherwise complete at `info` and never surface.
+ */
+function levelForStatus(status: number): 'info' | 'warn' | 'error' {
+  if (status >= 500) return 'error';
+  if (status >= 400) return 'warn';
+
+  return 'info';
+}
+
+/**
  * Logs the completion of a request with status and duration.
  *
  * Use this in the route wrapper's finally block. The request id ties logs together when
@@ -44,7 +63,7 @@ export function logRequestComplete(
   status: number,
   durationMs: number,
 ): void {
-  logger.info(
+  logger[levelForStatus(status)](
     {
       requestId: context.requestId,
       method: context.method,

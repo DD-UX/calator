@@ -62,4 +62,40 @@ describe('Input', () => {
     expect(input).toHaveAttribute('placeholder', 'Enter email');
     expect(input).toBeRequired();
   });
+
+  /**
+   * REGRESSION: two fields side by side blew a 375px viewport open by 104px.
+   *
+   * The wrapper — not the `<input>` — is what a parent's flex row lays out, and a flex
+   * child defaults to `min-width: auto`, which floors it at the input's intrinsic width
+   * (20 characters, ~203px). jsdom computes no layout, so this cannot be caught by
+   * measuring; the shrink contract lives in the class list, so that is what is asserted.
+   */
+  it('lets its wrapper shrink inside a flex row, so two fields fit a narrow viewport', () => {
+    render(<Input label="Expiry" />);
+
+    const wrapper = screen.getByLabelText('Expiry').parentElement;
+
+    // `min-w-0` defeats the `min-width: auto` floor; `w-full` gives sibling fields an
+    // identical flex basis so they shrink to equal halves rather than to their content.
+    expect(wrapper).toHaveClass('min-w-0');
+    expect(wrapper).toHaveClass('w-full');
+  });
+
+  it('stretches the control to the width its wrapper was given', () => {
+    // Without this the control keeps its intrinsic 20-character size and floats inside a
+    // correctly sized box — the field looks broken at every width but the narrowest.
+    render(<Input label="Email" />);
+
+    expect(screen.getByLabelText('Email')).toHaveClass('w-full');
+  });
+
+  it('merges consumer classes onto the control, where visual overrides belong', () => {
+    // The search field pads for its leading icon and trailing clear button this way.
+    render(<Input aria-label="Search" className="pl-10" />);
+
+    const input = screen.getByLabelText('Search');
+    expect(input).toHaveClass('pl-10');
+    expect(input).toHaveClass('w-full');
+  });
 });

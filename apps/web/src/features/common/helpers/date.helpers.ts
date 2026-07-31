@@ -1,0 +1,108 @@
+import type { IsoDateType } from '@calator/schemas/date-range';
+
+/**
+ * ISO dates → the strings a traveller reads.
+ *
+ * Storage is `YYYY-MM-DD` and stays that way (see `packages/schemas/date-range`); this
+ * module is the render edge, the date equivalent of `formatMoney`. It lives here rather
+ * than in `packages/schemas` because a display string is not domain truth — the server
+ * never parses one back.
+ *
+ * Every function builds the `Date` from the parts rather than `new Date('2026-04-12')`.
+ * That form is parsed as UTC midnight, so west of Greenwich `toLocaleDateString` renders
+ * the day BEFORE — a check-in date that is off by one for half the planet.
+ */
+
+/**
+ * `'2026-04-12'` → that day at LOCAL midnight.
+ *
+ * Exported because the date picker needs it too, and the one-line alternative is a trap.
+ * `new Date('2026-04-12')` is parsed as UTC midnight, so in any zone west of Greenwich it
+ * IS the 11th locally — and a calendar built on it disables today, offers yesterday, and
+ * highlights the cell before the one that was clicked. That is not hypothetical: it is
+ * what this app did, on every machine in the Americas, until these call sites were fixed.
+ *
+ * Nothing about it reproduces in UTC, which is where CI stands — hence the pinned `TZ` in
+ * `vitest.config.ts`.
+ */
+export function toLocalDate(iso: IsoDateType): Date {
+  const [year, month, day] = iso.split('-').map(Number);
+
+  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
+}
+
+/**
+ * A `Date` back to `YYYY-MM-DD`, reading the LOCAL calendar fields.
+ *
+ * The inverse of `toLocalDate`, and it exists for the same reason. A date picker hands
+ * back local midnight; `date.toISOString().slice(0, 10)` converts that to UTC first, so
+ * everywhere west of Greenwich a traveller who clicks the 12th sends the 11th. Nothing
+ * about that failure is visible in a test run in UTC, which is most of them.
+ *
+ * This is the ONLY sanctioned way to turn a picked `Date` into a stored date.
+ */
+export function toIsoDate(date: Date): IsoDateType {
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
+
+/** `2026-04-12` → `12 Apr 2026`. The unambiguous form: the month is never a number. */
+export function formatDate(iso: IsoDateType, locale = 'en-IE'): string {
+  return toLocalDate(iso).toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/** `2026-04-12` → `Sun, 12 April 2026`. For the confirmation, where the day matters. */
+export function formatDateLong(iso: IsoDateType, locale = 'en-IE'): string {
+  return toLocalDate(iso).toLocaleDateString(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+/**
+ * A stay, in one line.
+ *
+ * The shared year is dropped from the left side (`12 – 16 Apr 2026`, not
+ * `12 Apr 2026 – 16 Apr 2026`) because repeating it is noise, and the shared month too.
+ * A range that crosses either boundary prints both sides in full, so the compaction can
+ * never hide the fact that a trip spans a month or a new year.
+ */
+export function formatDateRange(checkIn: IsoDateType, checkOut: IsoDateType, locale = 'en-IE') {
+  const start = toLocalDate(checkIn);
+  const end = toLocalDate(checkOut);
+
+  if (start.getFullYear() !== end.getFullYear()) {
+    return `${formatDate(checkIn, locale)} – ${formatDate(checkOut, locale)}`;
+  }
+
+  if (start.getMonth() !== end.getMonth()) {
+    const left = start.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+
+    return `${left} – ${formatDate(checkOut, locale)}`;
+  }
+
+  return `${start.getDate()} – ${formatDate(checkOut, locale)}`;
+}
+
+/**
+ * `2` → `2 nights`. Pluralization by hand, deliberately: `Intl.PluralRules` for one
+ * English word in one locale is a dependency on a whole category system to answer a
+ * question with two answers.
+ */
+export function formatNights(nights: number): string {
+  return `${nights} ${nights === 1 ? 'night' : 'nights'}`;
+}
+
+/** `3` → `3 guests`. Same reasoning as `formatNights`. */
+export function formatGuests(guests: number): string {
+  return `${guests} ${guests === 1 ? 'guest' : 'guests'}`;
+}

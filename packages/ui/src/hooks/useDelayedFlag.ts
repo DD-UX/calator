@@ -1,3 +1,8 @@
+'use client';
+
+// State and effects — client features by definition. The two DELAYED_FLAG_* constants are
+// exported alongside the hook and are read only by client components and by tests, so the
+// boundary costs nothing. See Button.tsx for why the directive is declared, not inherited.
 import { useEffect, useRef, useState } from 'react';
 
 /**

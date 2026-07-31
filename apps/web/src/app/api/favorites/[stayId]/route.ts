@@ -1,12 +1,13 @@
-import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
-import { getCurrentUserId } from '~/server/identity.helpers.ts';
-import { notFound } from '~/server/response.helpers.ts';
-import { withRoute } from '~/server/route.helpers.ts';
 import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
 import type { FavoriteMutationResponseType } from '@calator/schemas/api';
 import { favorites, stays } from '@calator/db/schema';
+
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { getCurrentUserId } from '~/server/identity.helpers.ts';
+import { notFound } from '~/server/response.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 
 interface FavoriteParamsType {
   stayId: string;

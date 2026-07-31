@@ -1,0 +1,172 @@
+<!doctype html>
+<!--
+  Source for apps/web/src/app/opengraph-image.jpg.
+
+  The preview image is a committed binary, and a committed binary with no source is a file
+  nobody can ever change. This is that source: open it in a browser at 1200×630, or
+  regenerate the asset headlessly with
+
+      npx playwright screenshot --viewport-size=1200,630 --wait-for-timeout=1500 \
+        scripts/opengraph-image.html apps/web/src/app/opengraph-image.jpg
+
+  Every colour below is copied from packages/ui/src/theme.css. They are literals because a
+  standalone HTML file has no Tailwind pipeline to resolve `var(--cal-*)` through — so if
+  the token sheet moves, this file has to move with it, which is why the token name is
+  written next to each value.
+
+  The split is the point. Călător ships two themes that are genuinely different products
+  to look at, and a preview card showing one of them undersells the other. The brand mark
+  is drawn once per side and clipped down the centre line, so the seam runs through the
+  letterforms themselves rather than between two stacked screenshots.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Călător — link preview</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!--
+      latin-ext is not optional: `ă` is U+0103, and without the subset the one word this
+      image exists to show renders as a fallback glyph.
+    -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&display=block&subset=latin,latin-ext"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+      }
+
+      .frame {
+        position: relative;
+        width: 1200px;
+        height: 630px;
+      }
+
+      /*
+        Each half is a FULL-SIZE copy of the whole card — same background, same content,
+        same position — and then clipped to its side of the seam. Laying out two 600px
+        columns instead would centre each column in its own half, putting two half-words
+        side by side; this way the word is centred once, in the frame, and the clip decides
+        which theme paints each pixel of it.
+      */
+      .half {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        font-family: 'Fraunces', Georgia, serif;
+      }
+
+      .half.classic {
+        clip-path: inset(0 50% 0 0);
+        background: #f3ebde; /* --cal-surface-page */
+        color: #2e2318; /* --cal-ink */
+      }
+
+      .half.neon {
+        clip-path: inset(0 0 0 50%);
+        background: #08091a; /* --cal-surface-page */
+        color: #e8e6ff; /* --cal-ink */
+      }
+
+      .eyebrow {
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: 0.36em;
+        text-transform: uppercase;
+      }
+
+      .classic .eyebrow {
+        color: #6b5a4a; /* --cal-ink-muted */
+      }
+
+      .neon .eyebrow {
+        color: #9b97c5; /* --cal-ink-muted */
+      }
+
+      .brand {
+        font-size: 168px;
+        font-weight: 400;
+        line-height: 1;
+        /* opsz is why Fraunces is the display face — at this size it wants the display cut. */
+        font-variation-settings: 'opsz' 144;
+      }
+
+      .rule {
+        width: 132px;
+        height: 4px;
+        border-radius: 2px;
+      }
+
+      .classic .rule {
+        background: #a97b2f; /* --cal-gold */
+      }
+
+      .neon .rule {
+        background: #f5c84c; /* --cal-gold */
+      }
+
+      .tagline {
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        font-size: 30px;
+        letter-spacing: 0.01em;
+      }
+
+      .classic .tagline {
+        color: #0f6b62; /* --cal-accent */
+      }
+
+      .neon .tagline {
+        color: #ff0080; /* --cal-accent */
+      }
+
+      .footnote {
+        position: absolute;
+        bottom: 44px;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        font-size: 20px;
+      }
+
+      .classic .footnote {
+        color: #786557; /* --cal-ink-subtle */
+      }
+
+      .neon .footnote {
+        color: #8a86b5; /* --cal-ink-subtle */
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <div class="half classic">
+        <p class="eyebrow">Boutique stays</p>
+        <p class="brand" lang="ro">Călător</p>
+        <div class="rule"></div>
+        <p class="tagline">Classic by day · Neon by night</p>
+        <p class="footnote">A demo booking experience</p>
+      </div>
+      <div class="half neon">
+        <p class="eyebrow">Boutique stays</p>
+        <p class="brand" lang="ro">Călător</p>
+        <div class="rule"></div>
+        <p class="tagline">Classic by day · Neon by night</p>
+        <p class="footnote">A demo booking experience</p>
+      </div>
+    </div>
+  </body>
+</html>

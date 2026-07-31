@@ -102,7 +102,7 @@ export function DropdownMenuContent({
 }
 
 export interface DropdownMenuItemProps extends PropsWithChildren {
-  onSelect?: () => void;
+  onSelect?: (event: Event) => void;
   disabled?: boolean;
   className?: string;
 }
@@ -121,8 +121,12 @@ export function DropdownMenuItem({
 }: DropdownMenuItemProps) {
   const tapPreset = useTapPreset(disabled);
 
+  const itemProps: Record<string, unknown> = {};
+  if (onSelect !== undefined) itemProps.onSelect = onSelect;
+  if (disabled !== undefined) itemProps.disabled = disabled;
+
   return (
-    <DropdownMenuPrimitive.Item onSelect={onSelect} disabled={disabled} asChild>
+    <DropdownMenuPrimitive.Item {...itemProps} asChild>
       <MotionDiv
         className={cn(
           'text-ink relative flex min-h-10 cursor-pointer items-center rounded-lg px-3 py-2 text-sm transition-colors outline-none select-none',

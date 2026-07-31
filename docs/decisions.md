@@ -833,3 +833,37 @@ instead of an exception.
 Applied dates travel: the stay cards carry `checkIn`/`checkOut`/`guests` into the details
 link, the booking panel prefills from them, and checkout receives them onward. A user who
 searched for specific dates should never be asked for them twice.
+
+---
+
+## Phase 5 — the end-to-end run
+
+### This session's gate is the user's hands, not the ladder
+
+The run was given an explicit instruction that inverts the usual close: no repo-wide
+`pnpm validate`, no full a11y sweep, no second e2e run, no production build check. The
+session ends with a working app, the user exercises it manually, and the real final gate
+is requested afterwards so that whatever the manual pass turns up is folded into one run
+rather than chased across several.
+
+That is a deliberate trade and worth naming, because the checklist will carry `[–]` lines
+that would otherwise read as skipped work. The reasoning: a full gate proves the tree is
+green, which is exactly what the per-commit scoped gates already prove for the code that
+changed. What it cannot prove is that the product is any good — and that is the only
+question left once the screens exist. Spending twenty minutes re-proving green before the
+person who can answer the real question has looked at it puts the expensive check first
+and the cheap one second.
+
+The verification that DOES run is unchanged and non-negotiable: the smallest check that
+proves each change (single test file, `--filter`, one spec), plus `./scripts/validate.sh
+--scope <workspace>` before each commit. Nothing lands unverified; what is deferred is
+only the repo-wide re-proof.
+
+### Step 0 found the harness already correct
+
+Worth recording because the prompt budgeted time to fix it: the `Stop` hook was already
+the fast path (Prettier over changed files, typecheck and lint over `...[HEAD]`, no unit
+tests), so the `chore(harness)` commit the prompt anticipated had nothing to do. What was
+stale was the checklist's _description_ of it, which still said "full gate" — the docs had
+drifted from a harness that had already been fixed, which is the same drift in the other
+direction and just as misleading.

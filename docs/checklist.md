@@ -56,8 +56,11 @@ Source: [`docs/prompts/kickoff-prompt.md`](./prompts/kickoff-prompt.md)
 - [x] `.gitignore` covering db files, env files (except `.env.example`), `.eslintcache`,
       `tmp/`, Playwright artifacts
 - [x] `AGENTS.md` at root, `CLAUDE.md` → `@AGENTS.md`
-- [x] `.claude/settings.json` — permissions block + `Stop` hook (full gate) + `PostToolUse`
-      Prettier; deliberately no `SubagentStop` hook
+- [x] `.claude/settings.json` — permissions block + `Stop` hook + `PostToolUse` Prettier;
+      deliberately no `SubagentStop` hook. The `Stop` hook runs the **fast path**
+      (`--hook`: Prettier over changed files + typecheck/lint over `...[HEAD]`, **no unit
+      tests**) — a turn ends many times inside one unit of work, so a full gate there
+      re-proves the same green on every heartbeat
 
 ### Commands
 
@@ -223,8 +226,11 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
 
 ### Theming
 
-- [~] `data-theme` on `<html>` — present, but hardcoded to `classic`. Persistence and the
-  no-flash inline script land with the app shell; `ThemeToggle` already exists and is storied
+- [x] `data-theme` on `<html>` — **resolved from the `calator_theme` cookie in the root
+      layout**, so the attribute is correct in the first byte of HTML. This replaced the planned
+      pre-paint inline script: there is no flash to suppress, no hydration warning to silence,
+      and the palette survives JavaScript being off. `ThemeProvider` + `AppThemeToggle` write
+      the cookie forward
 - [x] The token sheet transcribed verbatim, with the non-obvious rationales commented in
       `theme.css`
 - [x] Fraunces via `next/font/google` (`opsz`, `latin` + `latin-ext`) exposed as
@@ -330,9 +336,10 @@ Requests made in conversation rather than in a prompt file.
 - [x] Strip the Claude signature trailers from every existing commit
 - [ ] **User action:** force-push the rewritten history and tags
       (`git push --force-with-lease origin main` then `git push --force --tags`)
-- [ ] Run the `create-feature` skill before any `apps/web` work, with a `common` feature
-      for shared elements and unit tests colocated beside what they cover — `apps/web/src`
-      has no `features/` directory yet; the pages phase is where this applies
+- [x] Run the `create-feature` skill before any `apps/web` work, with a `common` feature
+      for shared elements and unit tests colocated beside what they cover — seven features
+      scaffolded (`welcome`, `stays`, `stay-details`, `checkout`, `confirmation`, `favorites`,
+      `common`), each with the six category folders
 - [~] Remove every `--pass-with-no-tests` / `--passWithNoTests` flag as its suite lands —
   gone from `sdk` and `ui`; one remains, on `apps/e2e`, and it is the last
 - [x] Bump `package.json` in every package and app whenever a tag is cut
@@ -390,3 +397,66 @@ Given mid-round, binding for the pages phase.
   Reason: the tag is the unit of "this was verified together", and the backing half has been
   verified together, over HTTP, right now. Rolling it into a tag that also contains six
   unwritten screens would make `v0.3.0` mean less, not more. Logged in `decisions.md`
+
+---
+
+## 4 — End-to-end prompt: one run, the app itself
+
+Source: [`docs/prompts/app-prompt-end-to-end.md`](./prompts/app-prompt-end-to-end.md)
+
+Sequences section 1's page items rather than replacing them; where the two disagree, this
+section wins. Its binding laws change **how** the work is verified, not what ships.
+
+### Step 0 — verify state
+
+- [x] Cheap reads only — no `pnpm validate` here, since nothing had changed since the last
+      commit's gates
+- [x] `.claude/settings.local.json` grants tool-level `Bash` (prefix rules do not match
+      compound commands)
+- [x] Stop hook confirmed FAST path already — no unit tests, no suites; nothing to fix
+- [x] Stale checklist lines trued up: theming persistence is the cookie approach (not the
+      planned inline script), `features/` exists, the Stop-hook description matched a gate it
+      no longer runs
+
+### Step 1 — the API over HTTP
+
+- [ ] `scripts/smoke-api.sh` — re-runnable, dev server on its own port, logs to a file
+- [ ] Happy path for all ten endpoints
+- [ ] Invalid input → 400 with flattened Zod issues
+- [ ] Unknown id → 404
+- [ ] Genuine conflict → 409
+- [ ] Booking total recomputed server-side (a wrong total loses to the server's number)
+- [ ] `userId` in a request body ignored — identity comes from the cookie
+- [ ] Every handler logs through pino
+
+### Step 2 — the pages
+
+- [ ] `/` welcome gate to the given composition spec
+- [ ] `/stays` — filters, sort, applied-only URL sync
+- [ ] `/stays/[slug]` — gallery + lightbox, favorite, reviews + add-review, availability,
+      price, date continuity
+- [ ] Checkout — server re-validation, magic decline card, 409 as a designed state
+- [ ] Confirmation from the server's response
+- [ ] Favorites — list + remove
+- [ ] Global chrome — header, user menu, theme toggle, no flash
+- [ ] Link previews — icon, title template, `metadataBase`, split-theme OG image
+- [ ] Law 8: every component/context/helper/hook ships its colocated unit test in the same
+      commit
+
+### Step 3 — e2e
+
+- [ ] `playwright.config.ts` from scratch; **deletes** every `CALATOR_*` var
+- [ ] Global setup migrates + seeds the local file DB
+- [ ] Production build, own port, desktop + mobile projects
+- [ ] Specs: happy booking, unavailable-dates/409, flagged review, theme persistence, empty
+      state, session lifecycle
+
+### Step 4 — close (NO full validation this session)
+
+- [ ] README: setup, scripts, architecture + request-flow diagram, observability, deploy
+      runbook, tradeoffs, What I'd do next, LLM-usage note, both-theme screenshots
+- [ ] `docs/checklist.md` trued, `docs/decisions.md` appended, `handoff.md` refreshed
+- [–] Repo-wide `pnpm validate`, full a11y sweep, second e2e run, production build check —
+  **deliberately not run in this session.** The user tests the app by hand first and then
+  explicitly asks for the final gate, folding in what they find. Until then that gate does
+  not exist

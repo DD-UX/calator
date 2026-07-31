@@ -40,6 +40,12 @@ blob-report/
 playwright/.cache/
 # Screenshots the Playwright MCP drops while verifying a screen — throwaway by design.
 .playwright-mcp/
+# ...and the ones it drops in the SHELL'S CWD instead, which for the MCP server is the repo
+# root — a relative `filename` does not land under `.playwright-mcp/`. Root-level only, so
+# committed reference frames under `docs/` are untouched.
+/*.jpg
+/*.jpeg
+/*.png
 
 # --- agent working notes (session state, not repo history) ---
 handoff.md

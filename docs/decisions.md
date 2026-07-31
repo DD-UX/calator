@@ -397,3 +397,81 @@ sheet is the preset, `packages/config` keeps tsconfig/eslint/prettier, and consu
 **Alternative rejected.** A `packages/config/tailwind.js` exporting the palette for v4's
 `@config` escape hatch. It works, but it exists only to satisfy the letter of a
 requirement written for the previous major.
+
+---
+
+## Phase 2 — what the visual pass found
+
+Four defects reached a green gate. All four are the same species: **code that
+type-checks, lints, passes its suite, and paints nothing.** The unit tests asserted
+behaviour, which was correct throughout; nobody had asserted that a class did anything.
+Recording them because the lesson is not "be careful" — it is that a design system needs
+a step where a human looks, and that step is a step, not a formality.
+
+**1. Selection was styled onto an element the library does not mark.** The day styles
+hung off `aria-selected:` / `aria-disabled:` variants on `day_button`. react-day-picker
+v10 puts day state on the `<td>` CELL — `data-selected`, `data-disabled`, `data-today` —
+and none of it on the `<button>` inside. So every selection rule matched nothing and a
+picked date was pixel-identical to an unpicked one, in both modes. Moved onto the cell,
+with the button yielding via `group-data-[selected=true]:text-inherit`. The regression
+test asserts the ROUTING and never names a colour, so restyling is free but moving it
+back onto the button goes red.
+
+**2. The nav arrows floated beside the grid.** The nav is a SIBLING of the months in v10,
+and it is react-day-picker's own stylesheet that lifts it onto the header row. The
+component imports no stylesheet on purpose — tokens paint everything — so it has to take
+on the two rules the sheet was doing: the months box becomes the positioning context, the
+nav is pinned across the top of it.
+
+**3. Both range endpoints now carry the accent fill.** The end had been washed out to
+`accent-soft` + a ring, to encode the half-open `[checkIn, checkOut)` boundary in colour.
+Wrong channel. The two endpoints are the two dates the user chose and both are live drag
+handles; dimming one reads as a weaker, half-committed selection, not as a semantic. The
+half-open fact is carried where the user actually reasons about it — the night count
+("10/8 – 17/8 · 7 nights", no `+ 1`). Colour says "you picked this"; copy says what it
+means.
+
+**4. A selected OUTSIDE day kept its muted ink.** Reported as "selecting the current date
+keeps the grey text", and it generalises: the 31st of last month sits in this month's
+first row, and for the first days of a month that is exactly where today lives. Cause was
+a **specificity tie**, not tailwind-merge — react-day-picker joins these slot strings
+itself and the merged list never passes through `cn()`. `outside`'s `text-ink-subtle` and
+`selected`'s `text-accent-contrast` are both (0,1,0), so Tailwind's emission order broke
+the tie. Fixed with `not-data-selected:text-ink-subtle` (`&:not([data-selected])`) so the
+muting rule STOPS MATCHING rather than competing. Deliberately not fixed by promoting
+`selected` up the ladder: that would force `range_middle` and `range_end` above it in
+turn, and a four-rung specificity ladder is a thing nobody can safely edit later.
+
+### Select: the tap preset was the wrong tool, and the panel animation was dead code
+
+Reported as "the select bounces weirdly". Measured on the real component: the press took
+~136ms to reach its compressed scale and ~320ms to settle, **overshooting past its resting
+size** on the way back — while Radix opens the listbox on pointerDOWN, instantly. The
+feedback therefore arrived after the thing it was feedback for and kept moving behind an
+open dropdown.
+
+Two lessons, both about application rather than vocabulary — `pressVariants.ts` is
+unchanged:
+
+- **Scaling a full-bleed control is not the gesture the presets were tuned for.** They
+  assume an intrinsically-sized control where a few percent is a squash you feel at the
+  fingertip. On a `w-full` trigger the same percentage moves the left and right borders in
+  opposite directions across the whole form and drags its edges out of alignment with the
+  label above it.
+- **A spring that outlasts its interaction is noise.** The listbox opening IS the
+  acknowledgement; the trigger only owes "the pointer is on me", which `hover:border-accent`
+  and `data-[state=open]:border-accent` do while moving nothing.
+
+The panel's `animate-in` / `fade-in-0` / `zoom-in-95` were `tailwindcss-animate`
+utilities — a Tailwind v3 plugin that is not installed and has no v4 equivalent here.
+They compiled to nothing, so the panel popped. Replaced with real Motion.
+
+**The Dialog/Sheet overlay pattern does NOT transfer to Select, and this has a hard
+reason.** Applying `forceMount` + `AnimatePresence` broke the `value="b"` unit test:
+Radix's `Select.Content` renders its items into a detached `DocumentFragment` while
+closed, because `ItemText` portals its text up into the trigger's value node — the items
+must exist for the trigger to display the selected label at all. Gating the content on
+`open` deletes that fragment and a Select with a value renders an EMPTY trigger. So Radix
+keeps mount timing and the animation is ENTER-ONLY. No exit is the right trade anyway:
+the panel closes because the user chose something, and the fastest way to confirm a choice
+is to get out of the way.

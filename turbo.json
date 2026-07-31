@@ -1,0 +1,41 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "globalDependencies": ["packages/config/**", "tsconfig.json", ".nvmrc"],
+  "globalEnv": [
+    "NODE_ENV",
+    "CALATOR_DB_URL",
+    "CALATOR_DB_AUTH_TOKEN",
+    "CALATOR_TURSO_DATABASE_URL",
+    "CALATOR_TURSO_AUTH_TOKEN",
+    "NEXT_PUBLIC_APP_URL"
+  ],
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**", "storybook-static/**", "dist/**"]
+    },
+    "start": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "outputs": []
+    },
+    "lint": {
+      "outputs": []
+    },
+    "test": {
+      "outputs": ["coverage/**"]
+    },
+    "test:a11y": {
+      "cache": false
+    }
+  }
+}

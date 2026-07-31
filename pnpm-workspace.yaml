@@ -1,0 +1,70 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Postinstall build scripts are denied by default in pnpm 11; these two are the
+# exceptions we actually need, and both are first-party toolchain packages:
+# No package gets to run a postinstall script. Both candidates ship their native
+# binary as a platform-specific OPTIONAL DEPENDENCY (@esbuild/darwin-arm64,
+# @img/sharp-*), so the install script only re-verifies bytes that pnpm already
+# placed on disk — denying it costs nothing and removes the whole class of
+# arbitrary-code-on-install risk. Proven, not assumed: `pnpm build` and
+# `pnpm test` are green with both denied.
+# (The libSQL driver is pure JS by design — it is deliberately not on this list
+# and never needs to be. That was a reason for choosing it.)
+allowBuilds:
+  esbuild: false
+  sharp: false
+
+# One version of every shared dependency, declared once. Workspaces reference these as
+# `"typescript": "catalog:"`, so the version policy (latest stable majors, with the
+# peer-forced exceptions logged in docs/decisions.md) is enforced in a single place
+# instead of drifting across six package.json files.
+catalog:
+  # --- runtime / framework ---
+  next: ^16.2.12
+  react: ^19.2.8
+  react-dom: ^19.2.8
+  '@types/react': ^19.2.18
+  '@types/react-dom': ^19.2.4
+  # @types/node tracks the pinned runtime major (24), not the newest published major.
+  '@types/node': ^24.13.3
+
+  # --- language & tooling ---
+  # TypeScript pinned to 6.x, not 7.x: typescript-eslint@8 peers `typescript <6.1.0`.
+  typescript: ^6.0.3
+  # ESLint pinned to 9.x, not 10.x: eslint-plugin-react peers `^9.7`, jsx-a11y peers `^9`.
+  eslint: ^9.39.5
+  typescript-eslint: ^8.65.0
+  eslint-plugin-react: ^7.37.5
+  eslint-plugin-react-hooks: ^7.1.1
+  eslint-plugin-jsx-a11y: ^6.10.2
+  '@next/eslint-plugin-next': ^16.2.12
+  prettier: ^3.9.6
+  '@ianvs/prettier-plugin-sort-imports': ^4.7.1
+  prettier-plugin-tailwindcss: ^0.8.1
+
+  # --- domain ---
+  zod: ^4.4.3
+  drizzle-orm: ^0.45.2
+  drizzle-kit: ^0.31.10
+  '@libsql/client': ^0.17.4
+
+  # --- ui ---
+  tailwindcss: ^4.3.3
+  '@tailwindcss/postcss': ^4.3.3
+  clsx: ^2.1.1
+  tailwind-merge: ^3.6.0
+  # Framer Motion ships as `motion` since v11; `motion/react` is the React entry point.
+  motion: ^12.43.0
+
+  # --- testing ---
+  vitest: ^4.1.10
+  '@playwright/test': ^1.62.1
+
+minimumReleaseAgeExclude:
+  - '@playwright/test@1.62.1'
+  - '@types/react-dom@19.2.4'
+  - '@types/react@19.2.18'
+  - playwright-core@1.62.1
+  - playwright@1.62.1

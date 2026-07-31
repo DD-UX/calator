@@ -1,0 +1,46 @@
+# --- dependencies ---
+node_modules/
+.pnpm-store/
+
+# --- build output ---
+.next/
+out/
+dist/
+storybook-static/
+*.tsbuildinfo
+
+# --- caches ---
+.turbo/
+.eslintcache
+coverage/
+tmp/
+
+# --- database (never commit the local world; `pnpm setup` regenerates it) ---
+db/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# --- environment: everything except the committed template ---
+.env
+.env.*
+!.env.example
+
+# --- playwright artifacts ---
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+playwright/.cache/
+
+# --- agent working notes (session state, not repo history) ---
+handoff.md
+.claude/settings.local.json
+
+# --- editors & OS ---
+.idea/
+.vscode/
+.DS_Store
+*.swp

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] },
+    "next-devtools": { "command": "npx", "args": ["-y", "next-devtools-mcp@latest"] },
+    "shadcn": { "command": "npx", "args": ["shadcn@latest", "mcp"] },
+    "context7": { "command": "npx", "args": ["-y", "@upstash/context7-mcp"] }
+  }
+}

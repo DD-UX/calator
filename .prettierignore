@@ -1,0 +1,19 @@
+node_modules/
+.next/
+dist/
+out/
+storybook-static/
+coverage/
+.turbo/
+pnpm-lock.yaml
+test-results/
+playwright-report/
+db/
+tmp/
+# Drizzle owns the formatting of what it generates; reformatting migrations would
+# make them look edited, and applied migrations are append-only.
+packages/db/drizzle/
+
+# Next regenerates this on every build; formatting it just creates a diff that
+# comes back tomorrow.
+next-env.d.ts

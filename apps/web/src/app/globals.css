@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+
+/**
+ * Tailwind v4 auto-detects sources by walking up from this file and skips
+ * node_modules — where the workspace `@calator/ui` symlink lives. Without this
+ * the kit's classes are scanned out of existence in production builds.
+ */
+@source '../../../../packages/ui/src';
+
+/* Theme tokens (`--cal-*`, classic + neon) are authored in @calator/ui and
+   imported here once the kit lands in Phase 2. */

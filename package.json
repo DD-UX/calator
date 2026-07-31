@@ -1,0 +1,41 @@
+{
+  "name": "calator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Călător — a boutique travel booking app. Classic by day, neon by night.",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@11.18.0",
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=11.0.0"
+  },
+  "scripts": {
+    "setup": "pnpm db:migrate && pnpm db:seed",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "start": "turbo run start",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter e2e e2e",
+    "test:a11y": "pnpm --filter ui test:a11y",
+    "lint": "turbo run lint",
+    "lint:fix": "turbo run lint -- --fix",
+    "format": "prettier --write --cache .",
+    "format:check": "prettier --check --cache .",
+    "validate": "./scripts/validate.sh",
+    "db:generate": "pnpm --filter db generate",
+    "db:migrate": "pnpm --filter db migrate",
+    "db:seed": "pnpm --filter db seed",
+    "db:reset": "pnpm --filter db reset",
+    "db:studio": "pnpm --filter db studio",
+    "db:migrate:remote": "pnpm --filter db migrate:remote",
+    "db:seed:remote": "pnpm --filter db seed:remote"
+  },
+  "devDependencies": {
+    "@calator/config": "workspace:*",
+    "eslint": "catalog:",
+    "prettier": "catalog:",
+    "turbo": "^2.10.7",
+    "typescript": "catalog:"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "extends": "@calator/config/tsconfig/next.json",
+  "compilerOptions": {
+    /* No `baseUrl`: TypeScript 6 deprecates it (TS5101) and TS 7 drops it.
+       `paths` resolves relative to this file, which is what we wanted anyway. */
+    "paths": {
+      "~/*": ["./src/*"]
+    }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+  "exclude": ["node_modules", ".next"]
+}

@@ -197,9 +197,15 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
 - [x] `/stays/[slug]` — gallery, summary block, reviews + add-review form, availability
       calendar, live price breakdown, Book CTA, 404 on unknown slug, date continuity from
       the search URL
-- [ ] `/checkout` — prefilled guest details, mocked payment, magic decline card
-      `4000 0000 0000 0002`, 409 recovery UI
-- [ ] `/confirmation/[code]` — survives refresh
+- [x] `/stays/[slug]/checkout` — prefilled guest details, mocked payment, magic decline card
+      `4000 0000 0000 0002`, 409 recovery UI. Routed under the stay rather than at
+      `/checkout`, per the `ROUTES` constant wave 0 shipped and the details page already
+      links to. The trip params are `safeParse`d in the server shell and redirect to the
+      stay when absent, so the form carries only what a person types; the decline is
+      decided in the browser because the request body has no card in it to decline
+- [x] `/bookings/[code]` — survives refresh: the code is the address, and the page fetches
+      by it rather than reading a booking handed over in navigation state. Money is the
+      server's charged figures rendered verbatim, never recomputed
 - [x] `/favorites` (Tier B) — list + optimistic remove with snapshot rollback
 - [~] Global header — brand mark (now the `<h1>`, so pages open at `<h2>`), ThemeToggle and
   the user chip are built and tested; the
@@ -222,14 +228,17 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
       `src/server/**` is a lint error. `src/server/**` joined the exemption when the route
       internals moved there; it is server-only code by construction, and the boundary the rule
       protects is "no page or component touches the database", which still holds
-- [~] Structural-twin skeletons — zero layout shift (`StaysGridSkeleton`,
-  `StayDetailsSkeleton`, `FavoritesSkeleton`, the gate's own; checkout still owes one)
-- [~] Disabled-with-spinner on every mutation (the gate CTA, the review form, favorite
-  writes; checkout still owes one)
+- [x] Structural-twin skeletons — zero layout shift (`StaysGridSkeleton`,
+      `StayDetailsSkeleton`, `FavoritesSkeleton`, `CheckoutSkeleton`, `ConfirmationSkeleton`,
+      the gate's own). `CheckoutSkeleton` shipped with `max-w-6xl` against content using
+      `container`, which is a twin that shifts the page at the moment it exists to hold it
+      still; its spec now pins the container and the two-column split
+- [x] Disabled-with-spinner on every mutation (the gate CTA, the review form, favorite
+      writes, the Complete-booking submit)
 - [~] Inline pending states on refreshes (the stays grid dims and says so rather than
   collapsing back to a skeleton)
-- [~] Every spinner behind the anti-flash gate — `useDelayedFlag` on the mutations,
-  deliberately NOT on the first-load skeletons
+- [x] Every spinner behind the anti-flash gate — `useDelayedFlag` on the mutations,
+      deliberately NOT on the first-load skeletons
 
 ### Responsive
 
@@ -389,9 +398,13 @@ Overrides nothing in section 1; it sequences it.
 - [x] Run `create-feature` for each feature folder, including `common`, before building it
 - [~] Pages, in the stated parallelism (gate ∥ stays; details/checkout/confirmation sequential;
   chrome single-owner) — wave 0 `common` single-owner, wave 1 four features in parallel
-  with zero shared files; checkout and confirmation remain
-- [~] CSR doctrine throughout — every fetch ships its designed pending state (true of every
-  page built; checkout and confirmation remain)
+  with zero shared files, wave 2 checkout ∥ confirmation (they share no file: the booking
+  is created on one and fetched by code on the other). Only the link-preview and
+  visual-pass wave remains
+- [x] CSR doctrine throughout — every fetch ships its designed pending state. Checkout and
+      confirmation both load through `useAsyncResource` + `useInitialLoad` behind
+      structural-twin skeletons, and the one mutation in the golden path sits behind
+      `useDelayedFlag`
 - [x] Ratings are integers 1–5 at every layer — schema and DB CHECK enforce it, the API
       rejects anything else, `StarRating` can only produce whole stars, and
       `StayDetailsAddReviewForm` resolves against `CreateReviewInputSchema` — the same schema the
@@ -471,8 +484,14 @@ section wins. Its binding laws change **how** the work is verified, not what shi
 - [x] `/stays` — filters, sort, applied-only URL sync
 - [x] `/stays/[slug]` — gallery + lightbox, favorite, reviews + add-review, availability,
       price, date continuity
-- [ ] Checkout — server re-validation, magic decline card, 409 as a designed state
-- [ ] Confirmation from the server's response
+- [x] Checkout — server re-validation, magic decline card, 409 as a designed state. The
+      three outcomes (declined, conflict, failed) are a named state map, not a comparison
+      against the error copy: the first version branched on the display sentence, so
+      rewording it for a traveller would have silently rewired which recovery UI appeared
+- [x] Confirmation from the server's response — its money is rendered verbatim, and
+      `computeBookingPrice` is deliberately not called there. Estimating before a booking
+      exists and re-deriving a receipt after are different jobs; only the first is the
+      client's
 - [x] Favorites — list + remove
 - [x] Global chrome — header, user menu, theme toggle, no flash (theme resolved from the
       cookie server-side)

@@ -1036,3 +1036,62 @@ track's tests still pass, so it is kept rather than reverted — but it arrived 
 hardcoded in two factories rather than derived from `makeStay()`. Both tidied. The
 lesson for wave 2 is that shared fixtures need naming as single-owner territory in the
 brief, the same way the layout and the providers already are.
+
+## Wave 2 — checkout ∥ confirmation, and what the audit found
+
+Two agents, zero shared files, both green on `./scripts/validate.sh --scope apps/web`
+when they handed back. The gate proves the tree compiles; it does not read the code. The
+audit did, and found four things that would have shipped.
+
+**A state machine keyed on display copy.** Checkout decided which recovery UI to render
+by comparing its error string against `ERROR_MESSAGE_BY_STATUS[409]`. Rewording that
+sentence for a traveller — a pure copy edit, in a different file, reviewed by anyone —
+would have silently stopped the conflict branch from matching, and a sold-out stay would
+have rendered the generic "try again" with no way back to the calendar. Which of three
+outcomes happened is not a rendering concern; `CHECKOUT_SUBMIT_STATE` names them, and
+the wording stays owned by the lookup so this page and every other 409 in the app say
+the same thing.
+
+**A form validating fields nobody can see.** The stay, dates and party size were
+registered as hidden inputs carrying both `register()` and `value=` — a
+controlled/uncontrolled conflict — and guarded by a `.refine()` checking check-out is
+after check-in. All four values come from the URL, and `checkout/page.tsx` already
+`safeParse`s them server-side and redirects when they are missing or malformed. The
+second validation could therefore only ever fire on input the page had already refused,
+and any complaint it raised would attach to a control with no visible field. They are
+props now, read at submit.
+
+**The contract was copied instead of imported.** The agent needed the guest-name and
+guest-email rules in a form resolver, found that zod refuses `.pick()` on a schema
+carrying refinements, and retyped the field declarations locally — including
+`z.string().email()` where the schema had moved to `z.email()`, so the two were already
+drifting on arrival. The diagnosis was right (verified: _".pick() cannot be used on
+object schemas containing refinements"_), the remedy was in the wrong package.
+`packages/schemas` now exports `CreateBookingFieldsSchema` (the shape) separately from
+`CreateBookingInputSchema` (the shape plus the cross-field rule); the route still parses
+the refined one, and the form picks two fields off the shape. Fixed once, for every
+future consumer.
+
+**Floating-point money on a receipt.** The confirmation summary rendered
+`${nightlyPriceCents / 100}` — cents divided into a float and printed with no currency
+beside it. `MoneyText` exists precisely so cents become text in one tested place;
+`ConfirmationSummaryRow.label` was typed `string`, which is what pushed the one caller
+that needed money in a label into the shortcut. It takes a `ReactNode` now. The same
+component also hardcoded `Taxes (9%)`, restating a rate `TAX_RATE` owns server-side —
+deriving it needs `Math.round`, because `0.09 * 100` is `9.000000000000002`, and not
+deriving it means the receipt lies the day the rate changes. The line is "Taxes", which
+is also what the checkout estimate calls it, so the two documents read alike.
+
+**Smaller, but the same shape of problem:** `booking.status` was rendered raw, putting a
+wire value on a receipt; three identical error boxes were copy-pasted rather than
+extracted (the "4+ classes in 3+ places" rule), which let them drift into three
+severities; the checkout skeleton used `max-w-6xl` where its content used `container`, so
+the structural twin would have shifted the page at the exact moment it exists to hold it
+still; and four card borders were spelled `border` with no token, which in Tailwind v4
+resolves to `currentColor`.
+
+**Law 8 again, and the same track.** `CheckoutSkeleton` shipped untested while its
+opposite number `ConfirmationSkeleton` did not. Written here, along with a test for the
+extracted notice and three additions to `CheckoutContent`'s spec — including one that
+asserts the request body by whole-literal equality, so an added `totalCents` or
+`cardNumber` fails rather than passing a subset match.

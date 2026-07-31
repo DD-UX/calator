@@ -1,7 +1,7 @@
-import { getDbWithForeignKeys } from '~/lib/db.helpers.ts';
-import { getCurrentUserId } from '~/lib/identity.helpers.ts';
-import { badRequest, notFound } from '~/lib/response.helpers.ts';
-import { withRoute } from '~/lib/route.helpers.ts';
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { getCurrentUserId } from '~/server/identity.helpers.ts';
+import { badRequest, notFound } from '~/server/response.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
@@ -75,7 +75,7 @@ export const GET = withRoute<ReviewsParamsType>(
       total,
       page: query.page,
       pageSize: query.pageSize,
-    });
+    } satisfies ReviewsResponseType);
   },
 );
 
@@ -147,7 +147,7 @@ export const POST = withRoute<ReviewsParamsType>(
           outcome: 'held',
           message:
             'Your review has been submitted and is being reviewed. It will appear once approved.',
-        },
+        } satisfies CreateReviewResponseType,
         { status: 202 },
       );
     }
@@ -166,7 +166,7 @@ export const POST = withRoute<ReviewsParamsType>(
           createdAt,
           author: { id: author.id, name: author.name, avatarUrl: author.avatarUrl },
         },
-      },
+      } satisfies CreateReviewResponseType,
       { status: 201 },
     );
   },

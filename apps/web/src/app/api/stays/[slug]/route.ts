@@ -1,6 +1,6 @@
-import { getDbWithForeignKeys } from '~/lib/db.helpers.ts';
-import { notFound } from '~/lib/response.helpers.ts';
-import { withRoute } from '~/lib/route.helpers.ts';
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { notFound } from '~/server/response.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 import { eq, or } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
@@ -40,6 +40,6 @@ export const GET = withRoute<StayParamsType>(
     return NextResponse.json({
       ...stay,
       summary: summary ?? null,
-    });
+    } satisfies StayDetailResponseType);
   },
 );

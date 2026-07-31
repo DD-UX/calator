@@ -1,8 +1,8 @@
-import { generateConfirmationCode } from '~/lib/booking.helpers.ts';
-import { getDbWithForeignKeys } from '~/lib/db.helpers.ts';
-import { getCurrentUserId } from '~/lib/identity.helpers.ts';
-import { badRequest, conflict, notFound } from '~/lib/response.helpers.ts';
-import { withRoute } from '~/lib/route.helpers.ts';
+import { generateConfirmationCode } from '~/server/booking.helpers.ts';
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { getCurrentUserId } from '~/server/identity.helpers.ts';
+import { badRequest, conflict, notFound } from '~/server/response.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
@@ -117,7 +117,7 @@ export const POST = withRoute('POST /api/bookings', async (req): Promise<NextRes
         status: BOOKING_STATUS.confirmed,
         createdAt,
         stay,
-      },
+      } satisfies CreateBookingResponseType,
       { status: 201 },
     );
   });

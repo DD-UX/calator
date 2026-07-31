@@ -16,6 +16,7 @@
     "@calator/schemas": "workspace:*",
     "@calator/sdk": "workspace:*",
     "@calator/ui": "workspace:*",
+    "drizzle-orm": "catalog:",
     "next": "catalog:",
     "pino": "catalog:",
     "react": "catalog:",

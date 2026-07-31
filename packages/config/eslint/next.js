@@ -22,13 +22,23 @@ export const nextConfig = [
 
   {
     /**
-     * The CSR boundary, enforced: only route handlers may touch the database.
+     * The CSR boundary, enforced: only server code may touch the database.
      * A page or client component importing `@calator/db` is the one architectural
      * mistake that would quietly undo the whole "watch the frontend consume its
      * API" premise, so it fails the build rather than review.
+     *
+     * Two directories are exempt, and the exemption is the definition of "server
+     * code" in this app: `src/app/api/**` (the route handlers themselves) and
+     * `src/server/**` (the helpers they share — the db connection with its FK
+     * pragma, the request logger, the identity resolver). The alternative is a
+     * per-file `rules: { 'no-restricted-imports': 'off' }` escape hatch in the
+     * app's own config, which disables the WHOLE rule for that file and moves the
+     * boundary out of the one place that documents it. `src/server` also states
+     * the invariant in the path: nothing under it may ever reach the browser
+     * bundle, which is exactly what a reviewer needs to check.
      */
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/app/api/**'],
+    ignores: ['src/app/api/**', 'src/server/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -37,7 +47,7 @@ export const nextConfig = [
             {
               group: ['@calator/db', '@calator/db/*'],
               message:
-                'Only route handlers (src/app/api/**) may import @calator/db. Pages and components fetch through @calator/sdk over HTTP — see AGENTS.md, "apps/web — CSR by design".',
+                'Only route handlers (src/app/api/**) and server helpers (src/server/**) may import @calator/db. Pages and components fetch through @calator/sdk over HTTP — see AGENTS.md, "apps/web — CSR by design".',
             },
           ],
         },

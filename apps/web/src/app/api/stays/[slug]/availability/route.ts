@@ -1,6 +1,6 @@
-import { getDbWithForeignKeys } from '~/lib/db.helpers.ts';
-import { badRequest, notFound } from '~/lib/response.helpers.ts';
-import { withRoute } from '~/lib/route.helpers.ts';
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { badRequest, notFound } from '~/server/response.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 import { and, eq, gte, lte, or } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
@@ -67,6 +67,6 @@ export const GET = withRoute<AvailabilityParamsType>(
     return NextResponse.json({
       stayId: stay.id,
       blocked: blocked.map((range) => ({ start: range.startDate, end: range.endDate })),
-    });
+    } satisfies AvailabilityResponseType);
   },
 );

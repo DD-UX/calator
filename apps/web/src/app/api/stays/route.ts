@@ -1,6 +1,6 @@
-import { getDbWithForeignKeys } from '~/lib/db.helpers.ts';
-import { badRequest } from '~/lib/response.helpers.ts';
-import { withRoute } from '~/lib/route.helpers.ts';
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { badRequest } from '~/server/response.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 import { and, asc, desc, eq, gte, lte, or, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
@@ -143,5 +143,5 @@ export const GET = withRoute('GET /api/stays', async (req): Promise<NextResponse
     total,
     page: query.page,
     pageSize: query.pageSize,
-  });
+  } satisfies StaysResponseType);
 });

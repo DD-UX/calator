@@ -1,7 +1,7 @@
-import { getDbWithForeignKeys } from '~/lib/db.helpers.ts';
-import { getCurrentUserId } from '~/lib/identity.helpers.ts';
-import { notFound } from '~/lib/response.helpers.ts';
-import { withRoute } from '~/lib/route.helpers.ts';
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { getCurrentUserId } from '~/server/identity.helpers.ts';
+import { notFound } from '~/server/response.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
@@ -52,7 +52,7 @@ export const PUT = withRoute<FavoriteParamsType>(
     return NextResponse.json({
       stayId,
       favorited: true,
-    });
+    } satisfies FavoriteMutationResponseType);
   },
 );
 
@@ -77,6 +77,6 @@ export const DELETE = withRoute<FavoriteParamsType>(
     return NextResponse.json({
       stayId,
       favorited: false,
-    });
+    } satisfies FavoriteMutationResponseType);
   },
 );

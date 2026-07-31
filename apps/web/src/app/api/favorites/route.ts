@@ -1,6 +1,6 @@
-import { getDbWithForeignKeys } from '~/lib/db.helpers.ts';
-import { getCurrentUserId } from '~/lib/identity.helpers.ts';
-import { withRoute } from '~/lib/route.helpers.ts';
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { getCurrentUserId } from '~/server/identity.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 import { desc, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
@@ -33,5 +33,5 @@ export const GET = withRoute('GET /api/favorites', async (): Promise<NextRespons
       createdAt: favorite.createdAt,
       stay,
     })),
-  });
+  } satisfies FavoritesResponseType);
 });

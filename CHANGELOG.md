@@ -12,6 +12,23 @@ when a phase lands and the full gate is green.
 
 ## [0.4.0] — 2026-07-31 — The app itself — every screen, and a browser that proves it
 
+Seven features, every screen of the golden path, and the first release where a machine
+walks the product the way a person would. Everything domain-shaped crosses the wire
+through `@calator/sdk` — no page imports the database — so the network tab stays a
+grading surface rather than an implementation detail. Every async surface speaks:
+structural-twin skeletons on first load, a delayed spinner on the one mutation that
+matters, designed empty and error states rather than defaulted ones.
+
+The Playwright suite is the headline. It runs six specs twice, desktop and Pixel 7,
+against a production build on a freshly seeded local file — and on its first green run it
+found two shipped defects the 88 unit-test files were structurally unable to see, because
+they mock the very hooks that carried them: `/stays` never re-fetched when the URL
+changed, and `useAsyncResource` reported "loaded, zero results" before it had asked a
+question. Both are fixed here with regression tests. The visual sweep earned its place
+the same way, catching four more — a booking flow unreachable on a phone, a tax computed
+off the wrong base, a calendar a day out west of Greenwich, and a disabled link that was
+never disabled at all.
+
 ### Added
 
 - **web:** catch the four failures at the four levels that can recover from them (`c55a245`)

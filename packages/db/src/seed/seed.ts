@@ -16,6 +16,7 @@ import type {
   blockedDates,
   bookings,
   favorites,
+  guestReviews,
   reviews,
   stays,
   staySummaries,
@@ -27,6 +28,7 @@ import {
   CITIES,
   DEMO_USER,
   FLAGGED_REVIEW_BODIES,
+  GUEST_REVIEW_BODIES,
   HIGHLIGHT_POOL,
   imagesForStay,
   REVIEW_AUTHORS,
@@ -92,6 +94,7 @@ export interface SeedDataType {
   stays: (typeof stays.$inferInsert)[];
   blockedDates: (typeof blockedDates.$inferInsert)[];
   reviews: (typeof reviews.$inferInsert)[];
+  guestReviews: (typeof guestReviews.$inferInsert)[];
   favorites: (typeof favorites.$inferInsert)[];
   bookings: (typeof bookings.$inferInsert)[];
   staySummaries: (typeof staySummaries.$inferInsert)[];
@@ -287,6 +290,7 @@ export function buildSeedData(today: IsoDateType = seedToday()): SeedDataType {
     stays: [],
     blockedDates: [],
     reviews: [],
+    guestReviews: [],
     favorites: [],
     bookings: [],
     staySummaries: [],
@@ -430,6 +434,46 @@ export function buildSeedData(today: IsoDateType = seedToday()): SeedDataType {
         endDate: checkOut,
       });
     }
+  });
+
+  /* --- guest reviews ----------------------------------------------------- */
+
+  // One guest review per Maya's past booking (authored "by" that stay), plus a few for
+  // other users so the table isn't single-purpose. Ratings weighted high (hosts are polite),
+  // integers only.
+  data.bookings.forEach((booking, index) => {
+    const upcoming = index >= 2;
+    if (upcoming) return; // Only review completed stays
+
+    const rating = pickRating(rng); // Reuse the weighted rating picker
+
+    data.guestReviews.push({
+      id: `grev_${booking.id}`,
+      stayId: booking.stayId,
+      userId: booking.userId,
+      rating,
+      body: rng.pick(GUEST_REVIEW_BODIES),
+      createdAt: atMidnight(addDays(booking.checkOut, rng.int(1, 7))),
+    });
+  });
+
+  // A handful for other users so the data looks real
+  const otherGuests = rng.sample(REVIEW_AUTHORS, 3);
+  const otherStays = rng.sample(data.stays, 3);
+  otherGuests.forEach((guest, index) => {
+    const stay = otherStays[index];
+    if (!stay) return;
+
+    const rating = pickRating(rng);
+
+    data.guestReviews.push({
+      id: `grev_other_${index + 1}`,
+      stayId: stay.id,
+      userId: guest.id,
+      rating,
+      body: rng.pick(GUEST_REVIEW_BODIES),
+      createdAt: atMidnight(addDays(today, -rng.int(30, 365))),
+    });
   });
 
   return data;

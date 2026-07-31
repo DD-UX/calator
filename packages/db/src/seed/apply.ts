@@ -1,6 +1,6 @@
 import type { DatabaseType } from '../client.ts';
 
-import { blockedDates, bookings, favorites, reviews, stays, staySummaries, users } from '../schema.ts';
+import { blockedDates, bookings, favorites, guestReviews, reviews, stays, staySummaries, users } from '../schema.ts';
 import { buildSeedData, type SeedDataType } from './seed.ts';
 
 /**
@@ -18,7 +18,7 @@ import { buildSeedData, type SeedDataType } from './seed.ts';
  * forgot `enableForeignKeys()`. Deleting explicitly costs six statements and does not
  * care.
  */
-const CLEAR_ORDER = [bookings, favorites, reviews, staySummaries, blockedDates, stays, users];
+const CLEAR_ORDER = [bookings, favorites, guestReviews, reviews, staySummaries, blockedDates, stays, users];
 
 /**
  * libSQL caps how many parameters one statement may carry, and 24 stays' worth of
@@ -43,6 +43,7 @@ export async function applySeed(db: DatabaseType, data: SeedDataType = buildSeed
   await insertAll(db, stays, data.stays);
   await insertAll(db, blockedDates, data.blockedDates);
   await insertAll(db, reviews, data.reviews);
+  await insertAll(db, guestReviews, data.guestReviews);
   await insertAll(db, staySummaries, data.staySummaries);
   await insertAll(db, favorites, data.favorites);
   await insertAll(db, bookings, data.bookings);
@@ -52,6 +53,7 @@ export async function applySeed(db: DatabaseType, data: SeedDataType = buildSeed
     stays: data.stays.length,
     blockedDates: data.blockedDates.length,
     reviews: data.reviews.length,
+    guestReviews: data.guestReviews.length,
     staySummaries: data.staySummaries.length,
     favorites: data.favorites.length,
     bookings: data.bookings.length,

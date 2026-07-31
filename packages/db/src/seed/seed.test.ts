@@ -91,6 +91,7 @@ describe('buildSeedData — identity', () => {
     expect(duplicatesIn(idsOf(data.users))).toEqual([]);
     expect(duplicatesIn(idsOf(data.stays))).toEqual([]);
     expect(duplicatesIn(idsOf(data.reviews))).toEqual([]);
+    expect(duplicatesIn(idsOf(data.guestReviews))).toEqual([]);
     expect(duplicatesIn(idsOf(data.blockedDates))).toEqual([]);
     expect(duplicatesIn(idsOf(data.bookings))).toEqual([]);
   });
@@ -125,6 +126,10 @@ describe('buildSeedData — referential integrity', () => {
     for (const review of data.reviews) {
       expect(stayIds.has(review.stayId), review.id).toBe(true);
       expect(userIds.has(review.authorId), review.id).toBe(true);
+    }
+    for (const guestReview of data.guestReviews) {
+      expect(stayIds.has(guestReview.stayId), guestReview.id).toBe(true);
+      expect(userIds.has(guestReview.userId), guestReview.id).toBe(true);
     }
     for (const blocked of data.blockedDates) expect(stayIds.has(blocked.stayId)).toBe(true);
     for (const summary of data.staySummaries) expect(stayIds.has(summary.stayId)).toBe(true);
@@ -236,6 +241,32 @@ describe('buildSeedData — the calendar is consistent', () => {
       // so the seed and the route handlers cannot disagree about what "available" means.
       expect(isRangeAvailable(range, others), booking.id).toBe(true);
     }
+  });
+});
+
+describe('buildSeedData — guest reviews', () => {
+  it('ensures every guest review rating is an integer 1–5', () => {
+    for (const guestReview of data.guestReviews) {
+      expect(Number.isInteger(guestReview.rating), guestReview.id).toBe(true);
+      expect(guestReview.rating, guestReview.id).toBeGreaterThanOrEqual(1);
+      expect(guestReview.rating, guestReview.id).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('ensures Maya has at least two past bookings without a review by her', () => {
+    const DEMO_USER_ID = 'usr_maya';
+    const pastBookings = data.bookings.filter(
+      (booking) => booking.userId === DEMO_USER_ID && booking.checkOut < ANCHOR
+    );
+    const mayaReviewedStays = new Set(
+      data.reviews.filter((review) => review.authorId === DEMO_USER_ID).map((review) => review.stayId)
+    );
+    const eligibleBookings = pastBookings.filter(
+      (booking) => !mayaReviewedStays.has(booking.stayId)
+    );
+
+    // The "To review" tab must not be empty on first visit.
+    expect(eligibleBookings.length).toBeGreaterThanOrEqual(2);
   });
 });
 

@@ -37,6 +37,15 @@
   /* Ink */
   --cal-ink: #2e2318;
   --cal-ink-muted: #6b5a4a;
+  /**
+   * The third ink step, and the reason it exists: de-emphasis by `opacity` is a
+   * contrast bug. `text-ink-muted opacity-50` on a calendar's outside days computed
+   * to #b4aaa0 — 2.19:1, a WCAG failure — because opacity blends the ink toward the
+   * background and takes the contrast with it. This token is the same gesture done
+   * with a color: visibly quieter than `--cal-ink-muted`, still ≥4.5:1 on both
+   * `--cal-surface` (5.25) and `--cal-surface-page` (4.67).
+   */
+  --cal-ink-subtle: #786557;
   --cal-ink-inverted: #fdfaf5;
 
   /* Accent (actions ONLY) */
@@ -48,8 +57,15 @@
   /**
    * GOLD — informational and decorative only, never interactive.
    * Star ratings and price emphasis. A control that paints itself gold is a bug.
+   *
+   * Gold is TWO tokens because it does two jobs with different rules. `--cal-gold`
+   * fills star glyphs and sets large price figures, where it only has to read as
+   * gold; darkening it to satisfy a text ratio would turn every star muddy brown.
+   * `--cal-gold-ink` is gold used as SMALL TEXT on `--cal-gold-soft`, where 4.5:1
+   * is mandatory — `--cal-gold` there measured 3.03:1. Same family, different duty.
    */
   --cal-gold: #a97b2f;
+  --cal-gold-ink: #7a5411;
   --cal-gold-soft: #f3e5c9;
 
   /**
@@ -67,7 +83,13 @@
 
   /* Semantic colors */
   --cal-success: #416b28;
-  --cal-warning: #8a5a12;
+  /**
+   * Darkened one step from #8a5a12, which measured 4.38:1 as badge text over its own
+   * 10%-alpha wash (#e9dcca) — a near miss, not a wrong hue. Unlike gold, warning is
+   * already a dark amber, so the token itself moves rather than gaining a sibling;
+   * it now reads 4.94:1 there and better everywhere lighter.
+   */
+  --cal-warning: #7f5310;
   --cal-danger: #a8322f;
 
   /* Radius scale */
@@ -110,6 +132,8 @@
   /* Ink */
   --cal-ink: #e8e6ff;
   --cal-ink-muted: #9b97c5;
+  /* Dimmer than muted rather than more transparent — 5.47:1 on `--cal-surface`. */
+  --cal-ink-subtle: #8a86b5;
   --cal-ink-inverted: #0e1024;
 
   /* Accent (actions ONLY) */
@@ -121,8 +145,14 @@
   /* Neon's second voice — cyan highlights */
   --cal-accent-cyan: #00ffff;
 
-  /* Gold — informational and decorative only, never interactive */
+  /**
+   * Gold — informational and decorative only, never interactive.
+   * Neon's gold-as-text and gold-as-glyph are the same value: `--cal-gold-soft` is a
+   * 12% wash over a near-black surface, so bright gold already clears 4.5:1 on it.
+   * The token still exists here so components never branch on theme.
+   */
   --cal-gold: #f5c84c;
+  --cal-gold-ink: #f5c84c;
   --cal-gold-soft: rgb(245 200 76 / 0.12);
 
   /**
@@ -191,6 +221,7 @@
 
   --color-ink: var(--cal-ink);
   --color-ink-muted: var(--cal-ink-muted);
+  --color-ink-subtle: var(--cal-ink-subtle);
   --color-ink-inverted: var(--cal-ink-inverted);
 
   --color-accent: var(--cal-accent);
@@ -200,6 +231,7 @@
   --color-accent-cyan: var(--cal-accent-cyan);
 
   --color-gold: var(--cal-gold);
+  --color-gold-ink: var(--cal-gold-ink);
   --color-gold-soft: var(--cal-gold-soft);
 
   --color-heart: var(--cal-heart);

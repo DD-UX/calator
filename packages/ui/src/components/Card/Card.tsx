@@ -15,7 +15,23 @@ import { useTapPreset } from '../motion/pressVariants.ts';
  * Card (the root), CardMedia, CardHeader, CardBody, CardFooter.
  */
 
+/**
+ * Props withheld from every `motion.*`-rendered primitive.
+ *
+ * The handler names are a TYPE collision: Motion redefines `onDrag`, `onAnimationStart`
+ * and friends with its own signatures, so a props type carrying React's versions cannot
+ * be spread onto a motion element.
+ *
+ * `style` is withheld for a different and more deliberate reason. Mechanically,
+ * `MotionStyle` is stricter than `CSSProperties` under `exactOptionalPropertyTypes`
+ * (`style.x` is `AnyResolvedKeyframe | AnyMotionValue`, never `undefined`), so the two
+ * are simply not assignable. But the right response to that is not a cast — it is to
+ * notice that an inline `style` prop on a design-system primitive is the hole through
+ * which hardcoded colors and radii re-enter a token-only kit. Callers restyle through
+ * `className`, which `cn()` merges last and which can only name tokens.
+ */
 type MotionOmittedProps =
+  | 'style'
   | 'onAnimationStart'
   | 'onAnimationEnd'
   | 'onAnimationIteration'
@@ -100,8 +116,15 @@ export function CardMedia({ src, alt, scrim = false, className, ...props }: Card
         className={cn('h-full w-full object-cover', className)}
         {...props}
       />
+      {/*
+        `data-scrim` is a named hook, not decoration. The scrim is invisible to assistive
+        tech and carries no text, so the only other ways to find it are `aria-hidden` —
+        which matches every decorative element on the page, including the image's own
+        loading placeholder — or its class string, which couples the test to styling.
+      */}
       {scrim && (
         <div
+          data-scrim=""
           className="pointer-events-none absolute inset-0"
           style={{ backgroundImage: 'var(--cal-scrim)' }}
           aria-hidden="true"

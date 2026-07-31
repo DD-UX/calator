@@ -57,7 +57,7 @@ describe('Card', () => {
       <Card interactive>
         <CardHeader>
           <h2>
-            <a href="#" className="after:absolute after:inset-0">
+            <a href="/stays/example" className="after:absolute after:inset-0">
               Title Link
             </a>
           </h2>
@@ -76,9 +76,15 @@ describe('Card', () => {
       <CardMedia src="https://picsum.photos/400/300" alt="Test image" scrim data-testid="media" />,
     );
 
-    // The scrim is an aria-hidden overlay
-    const scrim = document.querySelector('[aria-hidden="true"]');
-    expect(scrim).toBeTruthy();
+    // Located by `[data-scrim]`, not by `[aria-hidden="true"]`: the scrim is not the only
+    // decorative element inside CardMedia — the image's loading placeholder is aria-hidden
+    // too — so the broader selector would pass whether or not a scrim was ever rendered.
+    const scrim = document.querySelector('[data-scrim]');
+    expect(scrim).toBeInTheDocument();
+    expect(scrim).toHaveAttribute('aria-hidden', 'true');
+    // A scrim that intercepted clicks would swallow the stretched link underneath it,
+    // which is the failure mode that makes a whole card look broken.
+    expect(scrim).toHaveClass('pointer-events-none');
   });
 
   it('renders CardMedia without scrim by default', () => {
@@ -86,9 +92,7 @@ describe('Card', () => {
       <CardMedia src="https://picsum.photos/400/300" alt="Test image" />,
     );
 
-    // No aria-hidden element should be present
-    const scrim = container.querySelector('[aria-hidden="true"]');
-    expect(scrim).toBeNull();
+    expect(container.querySelector('[data-scrim]')).toBeNull();
   });
 
   it('renders all compound parts', () => {

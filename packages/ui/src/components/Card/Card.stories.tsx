@@ -139,13 +139,14 @@ export const InteractiveWithLink: Story = {
       />
       <CardHeader>
         <h2 className="text-ink text-xl font-semibold">
+          {/* A real destination, with navigation suppressed for the story: `href="#"`
+              is what the a11y linter objects to and it is right to — the href is the
+              part a screen reader and a middle-click both rely on. The preventDefault
+              exists only so the Storybook iframe stays on the story. */}
           <a
-            href="#"
+            href="/stays/sunlit-loft-montmartre"
             className="after:absolute after:inset-0 hover:underline focus:outline-none"
-            onClick={(e) => {
-              e.preventDefault();
-              alert('Card link clicked!');
-            }}
+            onClick={(event) => event.preventDefault()}
           >
             Interactive Card with Stretched Link
           </a>
@@ -202,9 +203,9 @@ export const Grid: Story = {
           <CardHeader>
             <h2 className="text-ink text-xl font-semibold">
               <a
-                href="#"
+                href={`/stays/stay-listing-${i + 1}`}
                 className="after:absolute after:inset-0 hover:underline focus:outline-none"
-                onClick={(e) => e.preventDefault()}
+                onClick={(event) => event.preventDefault()}
               >
                 Stay Listing {i + 1}
               </a>

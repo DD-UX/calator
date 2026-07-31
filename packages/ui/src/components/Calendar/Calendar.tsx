@@ -5,7 +5,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 
 import { cn } from '../../lib/cn.ts';
-import { useTapPreset } from '../motion/pressVariants.ts';
 
 /**
  * Calendar — date picker built on react-day-picker v10.
@@ -28,9 +27,17 @@ export type CalendarProps = ComponentProps<typeof DayPicker>;
 /**
  * Calendar component styled with theme tokens.
  *
- * Day cells use `useTapPreset` for their hover/tap language. Disabled dates
- * are non-selectable and announced as unavailable. Nav buttons get accessible
- * names and focus rings.
+ * NO MOTION PRESET, deliberately. `useTapPreset` is the kit's vocabulary for
+ * discrete action controls, and this grid renders ~42 of them at once: react-
+ * day-picker owns the day markup, so adopting the preset means replacing every
+ * cell with a `motion.button` through the `components` override. Forty-two
+ * spring animations to express "you tapped one square in a grid" is cost with
+ * no signal — the hover/selected/disabled classNames below already say
+ * everything a day cell has to say. Feedback here comes from selection, not
+ * from scale.
+ *
+ * Disabled dates are non-selectable; nav buttons get accessible names and focus
+ * rings.
  */
 export function Calendar({
   className,
@@ -69,6 +76,16 @@ export function Calendar({
           'hover:bg-accent-soft',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           'aria-selected:bg-accent aria-selected:text-accent-contrast aria-selected:hover:bg-accent-hover',
+          // react-day-picker renders an unavailable day as a NATIVE `<button disabled>`,
+          // and browsers still fire :hover on disabled elements — so without this override
+          // a blocked date lights up under the pointer and reads as bookable.
+          //
+          // This is deliberately not DISABLED_NATIVE: that constant fills the control with
+          // `bg-surface-sunken`, which is right for a standalone button and wrong for a
+          // dense grid, where 30 filled cells become the loudest thing on screen. The
+          // muting here is carried by the cell (`text-ink-subtle`); what the button owes
+          // is only to stop reacting.
+          'disabled:cursor-not-allowed disabled:hover:bg-transparent',
         ),
         range_start: 'aria-selected:rounded-l-md aria-selected:rounded-r-none',
         range_end: cn(
@@ -82,13 +99,17 @@ export function Calendar({
           'aria-selected:rounded-none',
         ),
         today: 'bg-surface-raised font-semibold',
-        outside: 'text-ink-muted opacity-50',
-        disabled: cn(
-          'text-ink-muted opacity-50',
-          'hover:bg-transparent',
-          'cursor-not-allowed',
-          'aria-disabled:pointer-events-none',
-        ),
+        // De-emphasis is a COLOR here, never an opacity. `text-ink-muted opacity-50`
+        // read as #b4aaa0 on linen — 2.19:1, a WCAG failure — because opacity blends
+        // the glyph toward the background and drags contrast down with it. A date the
+        // user can still read and still click has to stay legible while receding.
+        outside: 'text-ink-subtle',
+        // Applied by react-day-picker to the day CELL only when that day is unavailable,
+        // so the treatment is unconditional here — no `disabled:`/`aria-disabled:` variant
+        // is needed, and the `aria-disabled:` one that used to be here matched nothing:
+        // v10 marks the cell with `data-disabled="true"` and the button with the native
+        // `disabled` attribute, never with `aria-disabled`.
+        disabled: cn('text-ink-subtle', 'hover:bg-transparent', 'cursor-not-allowed'),
         hidden: 'invisible',
         ...classNames,
       }}

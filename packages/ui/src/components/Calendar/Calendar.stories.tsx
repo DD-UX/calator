@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { DateRange } from 'react-day-picker';
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 import { Calendar } from './Calendar.tsx';
 
@@ -90,7 +90,7 @@ export const Today: Story = {
       <div className="flex flex-col gap-4">
         <Calendar mode="single" selected={selected} onSelect={setSelected} />
         <p className="text-ink-muted text-sm">
-          Today's date is highlighted with a raised surface background.
+          Today’s date is highlighted with a raised surface background.
         </p>
       </div>
     );

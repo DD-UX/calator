@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: PropsWithChildren) {
   if (!(await hasSession())) redirect(ROUTES.welcome);
 
   return (
-    <CurrentUserProvider hasSession>
+    <CurrentUserProvider>
       <FavoritesProvider>
         <div className="bg-surface-page flex min-h-dvh flex-col">
           <AppHeader />

@@ -43,9 +43,9 @@ function UserProbe() {
   );
 }
 
-function renderProvider(hasSession: boolean) {
+function renderProvider() {
   return render(
-    <CurrentUserProvider hasSession={hasSession}>
+    <CurrentUserProvider>
       <UserProbe />
     </CurrentUserProvider>,
   );
@@ -60,7 +60,7 @@ beforeEach(() => {
 
 describe('CurrentUserProvider', () => {
   it('fetches the user over the wire instead of taking it as a prop', async () => {
-    renderProvider(true);
+    renderProvider();
 
     // The server layout knows the cookie is there and COULD look the record up — this
     // asserts it doesn't. A user is domain data, and domain data crosses the wire through
@@ -70,42 +70,51 @@ describe('CurrentUserProvider', () => {
     expect(getMe).toHaveBeenCalledOnce();
   });
 
-  it('asks nobody who they are when there is no session cookie', async () => {
-    renderProvider(false);
+  it('asks who you are even with no session, because that is what the gate shows', async () => {
+    // REGRESSION: this provider took a `hasSession` prop and skipped the fetch when it was
+    // false, on the reasoning that a request which "can only 401" should not be made.
+    // `/api/me` does not 401 — with no cookie it answers with the demo account. So the
+    // welcome gate, whose entire job is to say whose name is on the button, rendered no
+    // avatar and no name, and the skipped request was the reason.
+    renderProvider();
 
-    // Outside the gate there is no one to fetch. A request that can only 401 is a request
-    // that should not be made.
-    await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent('nobody'));
-    expect(getMe).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent('Maya Santos'));
+    expect(getMe).toHaveBeenCalledOnce();
   });
 
-  it('starts in a loading state only when it is actually going to load', () => {
-    renderProvider(false);
+  it('starts in a loading state, because it always is', () => {
+    renderProvider();
 
-    // If this were `true` unconditionally, the welcome gate would render an avatar
-    // skeleton for a person who has not entered.
-    expect(screen.getByTestId('who')).toHaveTextContent('nobody');
+    // The fetch runs on mount every time, so the first paint is genuinely pending. Were
+    // this `false`, the gate would flash "nobody" — and a skeleton that never appears is
+    // worse than no skeleton, because the layout jumps when the answer lands.
+    expect(screen.getByTestId('who')).toHaveTextContent('loading');
   });
 
   it('treats a stale cookie as signed out rather than as an error', async () => {
     // A cookie naming a user the seed no longer has is stale, not broken. Sending the
     // visitor back through the gate reissues it; an error screen strands them.
     getMe.mockRejectedValue(ApiError.fromUnknownErrorResponse(404, 'no such user'));
-    renderProvider(true);
+    renderProvider();
 
     await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent('nobody'));
   });
 
   it('adopts the user that entering returns, without a second round trip', async () => {
-    renderProvider(false);
+    renderProvider();
+    await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent('Maya Santos'));
+    getMe.mockClear();
+
     await userEvent.click(screen.getByRole('button', { name: 'enter' }));
 
+    // `enterSession()` responds with the user it just wrote the cookie for, so re-asking
+    // `/api/me` would be a round trip for an answer already in hand.
     await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent('Maya Santos'));
     expect(getMe).not.toHaveBeenCalled();
   });
 
   it('re-renders the server shell on leaving, not just the client route', async () => {
-    renderProvider(true);
+    renderProvider();
     await waitFor(() => expect(screen.getByTestId('who')).toHaveTextContent('Maya Santos'));
 
     await userEvent.click(screen.getByRole('button', { name: 'leave' }));
@@ -121,7 +130,7 @@ describe('CurrentUserProvider', () => {
     // The `finally` this covers is the difference between a recoverable failure and a
     // button that spins forever.
     leaveSession.mockRejectedValue(new Error('offline'));
-    renderProvider(true);
+    renderProvider();
 
     await userEvent.click(screen.getByRole('button', { name: 'leave' }));
 

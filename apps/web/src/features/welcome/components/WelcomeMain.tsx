@@ -21,10 +21,11 @@ import { useCurrentUser } from '~/features/common/context/CurrentUser.context.ts
  * centre, Maya's avatar with a gold ring, one CTA that calls `enter()` and navigates to
  * the search. Lives outside the `(app)` route group so it has no header.
  *
- * IDENTITY. Mounts `CurrentUserProvider` with `hasSession={false}` (this screen only
- * appears when the cookie is absent), calls `getMe()` to fetch Maya, and `enter()` to
- * set the session cookie. After `enter()` resolves, pushes to `/stays`. A client never
- * writes `document.cookie` directly.
+ * IDENTITY. The provider calls `getMe()`, which with no cookie answers with the demo
+ * account — the person this screen is offering to continue as. That is not incidental:
+ * the provider used to skip the fetch when the session cookie was absent, and the gate
+ * consequently rendered no avatar and no name at all. `enter()` sets the session cookie
+ * and, once it resolves, pushes to `/stays`. A client never writes `document.cookie`.
  *
  * LOADING STATES. While `isLoading` (the first-load fetch of Maya's name + avatar),
  * renders a structural-twin skeleton the exact size of the avatar + name block, so

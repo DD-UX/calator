@@ -31,6 +31,16 @@ import { useInitialLoad } from '../hooks/useInitialLoad.ts';
  * `enter`/`leave` go through `/api/session`, which is the only thing that writes the
  * identity cookie. A client writing `document.cookie` would walk around the "no userId
  * from request bodies" rule by a different door.
+ *
+ * WHY IT LOADS EVEN WITH NO SESSION. This took a `hasSession` prop and skipped the fetch
+ * when it was false, on the reasoning that a request which "can only 401" should not be
+ * made. `/api/me` does not 401: with no cookie it answers with the DEMO account, which is
+ * the whole point of an app with no auth. So the gate — the one screen whose entire job is
+ * to say who you are about to continue as — rendered no avatar and no name, and the
+ * skipped request was the reason. `getMe()` answers "who the app thinks you are, or would
+ * be", and that is the right question on both sides of the gate. Session presence is
+ * enforced server-side by a redirect at each mount site, so the client never needed to
+ * branch on it at all.
  */
 
 export interface CurrentUserContextType {
@@ -55,30 +65,15 @@ export function useCurrentUser(): CurrentUserContextType {
   return context;
 }
 
-export interface CurrentUserProviderProps extends PropsWithChildren {
-  /**
-   * Whether the session cookie was present on the request.
-   *
-   * Cookie PRESENCE is request state, not domain data, so the server may read it — and
-   * knowing it means the welcome gate never fires a `getMe()` it has no use for.
-   */
-  hasSession: boolean;
-}
-
-export function CurrentUserProvider({ hasSession, children }: CurrentUserProviderProps) {
+export function CurrentUserProvider({ children }: PropsWithChildren) {
   const router = useRouter();
   const [user, setUser] = useState<UserModel | null>(null);
-  const [isLoading, setIsLoading] = useState(hasSession);
+  // `true`, not `false`: the fetch below runs on mount every time, so the first paint is
+  // genuinely a pending one. Starting at `false` would flash "nobody" before the answer.
+  const [isLoading, setIsLoading] = useState(true);
   const [isPending, setIsPending] = useState(false);
 
   const load = useCallback(async () => {
-    if (!hasSession) {
-      setUser(null);
-      setIsLoading(false);
-
-      return;
-    }
-
     setIsLoading(true);
 
     try {
@@ -90,9 +85,9 @@ export function CurrentUserProvider({ hasSession, children }: CurrentUserProvide
     } finally {
       setIsLoading(false);
     }
-  }, [hasSession]);
+  }, []);
 
-  useInitialLoad(load, [hasSession]);
+  useInitialLoad(load);
 
   const enter = useCallback(async () => {
     setIsPending(true);

@@ -29,7 +29,8 @@ export const metadata: Metadata = {
  *
  * Server component that checks for the session cookie. If it is already there, redirects
  * to the search page — someone who has entered should never see the gate again. If absent,
- * mounts `CurrentUserProvider` with `hasSession={false}` and renders the gate.
+ * mounts `CurrentUserProvider` and renders the gate, which fetches the demo account so it
+ * can show whose name is on the button.
  *
  * No app chrome: this page lives outside the `(app)` route group, so it has no header.
  * The gate is the entire screen.
@@ -40,7 +41,7 @@ export default async function HomePage() {
   }
 
   return (
-    <CurrentUserProvider hasSession={false}>
+    <CurrentUserProvider>
       <WelcomeMain />
     </CurrentUserProvider>
   );

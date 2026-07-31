@@ -4,9 +4,10 @@ import type { PropsWithChildren } from 'react';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { useEffect, useState } from 'react';
 
+import type { OverlayOpenProps } from '../overlay/openState.tsx';
 import { cn } from '../../lib/cn.ts';
+import { OverlayOpenProvider, useOverlayOpen, useOverlayOpenState } from '../overlay/openState.tsx';
 
 /**
  * Sheet — a panel sliding in from an edge, built on Radix Dialog.
@@ -20,28 +21,23 @@ import { cn } from '../../lib/cn.ts';
  * mobile widths and must scroll internally when content is taller than the
  * viewport.
  *
- * PORTAL/THEME SOLUTION: Same as Dialog — defaults to the nearest `[data-theme]`
- * ancestor, works in both Storybook and the real app.
+ * Portalling is Radix's default (`document.body`) for the same reason as Dialog:
+ * `data-theme` sits on `<html>`, so tokens reach anything in the document.
  */
 
-export interface SheetProps extends PropsWithChildren {
-  open?: boolean;
-  defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}
+export interface SheetProps extends PropsWithChildren, OverlayOpenProps {}
 
 export function Sheet({ children, ...props }: SheetProps) {
-  return <DialogPrimitive.Root {...props}>{children}</DialogPrimitive.Root>;
+  const openState = useOverlayOpenState(props);
+
+  return (
+    <OverlayOpenProvider open={openState.open}>
+      <DialogPrimitive.Root {...openState}>{children}</DialogPrimitive.Root>
+    </OverlayOpenProvider>
+  );
 }
 
 export const SheetTrigger = DialogPrimitive.Trigger;
-
-const SIDE_TRANSLATE = {
-  left: { enter: 'translate-x-0', exit: '-translate-x-full' },
-  right: { enter: 'translate-x-0', exit: 'translate-x-full' },
-  top: { enter: 'translate-y-0', exit: '-translate-y-full' },
-  bottom: { enter: 'translate-y-0', exit: 'translate-y-full' },
-} as const;
 
 const SIDE_POSITION = {
   left: 'left-0 top-0 h-full w-full max-w-sm',
@@ -50,88 +46,81 @@ const SIDE_POSITION = {
   bottom: 'bottom-0 left-0 w-full max-h-[90vh]',
 } as const;
 
+/**
+ * Where the panel sits when it is off screen — the value Motion animates from on
+ * enter and back to on exit.
+ *
+ * Percentages of the element's own size, so a sheet is fully clear of the edge
+ * whatever its width; and `x`/`y` (transform) rather than `left`/`top`, because
+ * animating layout properties is what makes a slide-in janky.
+ */
+const SIDE_OFFSCREEN = {
+  left: { x: '-100%', y: 0 },
+  right: { x: '100%', y: 0 },
+  top: { x: 0, y: '-100%' },
+  bottom: { x: 0, y: '100%' },
+} as const;
+
+const ON_SCREEN = { opacity: 1, x: 0, y: 0 } as const;
+
 export interface SheetContentProps extends PropsWithChildren {
   className?: string;
   /**
    * The edge from which the sheet slides in.
    */
-  side?: 'left' | 'right' | 'top' | 'bottom';
-  /**
-   * The container element to portal into. When not provided, defaults to the
-   * nearest `[data-theme]` ancestor (for Storybook) or `document.body` (for
-   * the app).
-   */
-  container?: HTMLElement | null;
+  side?: keyof typeof SIDE_POSITION;
 }
 
 /**
  * SheetContent — the sliding panel overlay.
  *
  * Enter/exit via Motion (opacity + translate). Under `prefers-reduced-motion`,
- * appears instantly. Uses Radix's `forceMount` with `AnimatePresence` to
- * animate the exit transition.
+ * appears and leaves instantly.
+ *
+ * `forceMount` hands mount timing from Radix to `AnimatePresence`, and the
+ * `open &&` gate is what `AnimatePresence` actually watches — without it the
+ * subtree is permanently present, so nothing ever animates out and a closed
+ * sheet keeps a full-screen overlay over the page.
  */
-export function SheetContent({
-  className,
-  side = 'right',
-  container,
-  children,
-}: SheetContentProps) {
+export function SheetContent({ className, side = 'right', children }: SheetContentProps) {
   const reducedMotion = useReducedMotion();
-  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (container !== undefined) {
-      setPortalContainer(container);
-    } else {
-      const themed = document.querySelector('[data-theme]');
-      setPortalContainer((themed as HTMLElement) || document.body);
-    }
-  }, [container]);
-
-  const translateInitial =
-    side === 'left'
-      ? { x: '-100%', y: 0 }
-      : side === 'right'
-        ? { x: '100%', y: 0 }
-        : side === 'top'
-          ? { x: 0, y: '-100%' }
-          : { x: 0, y: '100%' };
+  const open = useOverlayOpen();
+  const offScreen = { opacity: 0, ...SIDE_OFFSCREEN[side] };
 
   return (
     <AnimatePresence>
-      <DialogPrimitive.Portal container={portalContainer} forceMount>
-        <DialogPrimitive.Overlay asChild forceMount>
-          <motion.div
-            className="bg-ink/50 fixed inset-0 z-50 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.2 }}
-          />
-        </DialogPrimitive.Overlay>
-        <DialogPrimitive.Content asChild forceMount>
-          <motion.div
-            className={cn(
-              'bg-surface fixed z-50 shadow-xl',
-              'overflow-y-auto',
-              'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
-              SIDE_POSITION[side],
-              className,
-            )}
-            initial={
-              reducedMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, ...translateInitial }
-            }
-            animate={{ opacity: 1, x: 0, y: 0 }}
-            exit={reducedMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, ...translateInitial }}
-            transition={
-              reducedMotion ? { duration: 0 } : { duration: 0.3, ease: [0.32, 0.72, 0, 1] }
-            }
-          >
-            {children}
-          </motion.div>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
+      {open && (
+        <DialogPrimitive.Portal forceMount>
+          <DialogPrimitive.Overlay asChild forceMount>
+            <motion.div
+              className="bg-ink/50 fixed inset-0 z-50 backdrop-blur-sm"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.2 }}
+            />
+          </DialogPrimitive.Overlay>
+          <DialogPrimitive.Content asChild forceMount>
+            <motion.div
+              className={cn(
+                'bg-surface fixed z-50 shadow-xl',
+                'overflow-y-auto',
+                'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
+                SIDE_POSITION[side],
+                className,
+              )}
+              initial={reducedMotion ? ON_SCREEN : offScreen}
+              animate={ON_SCREEN}
+              exit={reducedMotion ? ON_SCREEN : offScreen}
+              transition={
+                reducedMotion ? { duration: 0 } : { duration: 0.3, ease: [0.32, 0.72, 0, 1] }
+              }
+            >
+              {children}
+            </motion.div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      )}
     </AnimatePresence>
   );
 }

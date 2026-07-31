@@ -1,7 +1,6 @@
 'use client';
 
 import type { ExternalToast } from 'sonner';
-import { useEffect, useState } from 'react';
 import { toast as sonnerToast, Toaster as SonnerToaster } from 'sonner';
 
 /**
@@ -17,8 +16,12 @@ import { toast as sonnerToast, Toaster as SonnerToaster } from 'sonner';
  * dependency. A design system that forwards everything is not a design system,
  * so we expose only the operations the app requires.
  *
- * PORTAL/THEME SOLUTION: Same as Dialog and Sheet — defaults to the nearest
- * `[data-theme]` ancestor.
+ * PORTAL/THEME: Sonner mounts its own region on `document.body` and exposes no
+ * `container` prop — and it does not need one. `data-theme` sits on `<html>` in
+ * both the app and Storybook, so the `--cal-*` tokens inherit to anything in the
+ * document. This file used to carry an effect that relocated
+ * `[data-sonner-toaster]` into a themed ancestor; theming the root deleted the
+ * problem rather than the workaround.
  */
 
 export interface ToasterProps {
@@ -27,12 +30,6 @@ export interface ToasterProps {
    */
   position?:
     'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'top-center' | 'bottom-center';
-  /**
-   * The container element to portal into. When not provided, defaults to the
-   * nearest `[data-theme]` ancestor (for Storybook) or `document.body` (for
-   * the app).
-   */
-  container?: HTMLElement | null;
 }
 
 /**
@@ -41,29 +38,7 @@ export interface ToasterProps {
  * Sonner handles the `aria-live` region, stacking, swipe-to-dismiss, and
  * hover-to-pause. We style it through `toastOptions.classNames` onto tokens.
  */
-export function Toaster({ position = 'bottom-right', container }: ToasterProps) {
-  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (container !== undefined) {
-      setPortalContainer(container);
-    } else {
-      const themed = document.querySelector('[data-theme]');
-      setPortalContainer((themed as HTMLElement) || document.body);
-    }
-  }, [container]);
-
-  // Sonner's container prop is not exposed in the public API, so we append
-  // to the themed ancestor via a side effect instead
-  useEffect(() => {
-    if (portalContainer) {
-      const toasterElement = document.querySelector('[data-sonner-toaster]');
-      if (toasterElement && toasterElement.parentElement !== portalContainer) {
-        portalContainer.appendChild(toasterElement);
-      }
-    }
-  }, [portalContainer]);
-
+export function Toaster({ position = 'bottom-right' }: ToasterProps) {
   return (
     <SonnerToaster
       position={position}

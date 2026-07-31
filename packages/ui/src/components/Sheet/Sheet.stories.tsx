@@ -42,12 +42,19 @@ export const Right: Story = {
         <div className="px-6 py-4">
           <div className="flex flex-col gap-4">
             <div>
-              <label className="text-ink mb-2 block text-sm font-medium">Price Range</label>
-              <input type="range" className="w-full" />
+              <label htmlFor="filters-price" className="text-ink mb-2 block text-sm font-medium">
+                Price Range
+              </label>
+              <input id="filters-price" type="range" className="w-full" />
             </div>
             <div>
-              <label className="text-ink mb-2 block text-sm font-medium">Location</label>
-              <select className="bg-surface border-border text-ink w-full rounded-md border px-3 py-2">
+              <label htmlFor="filters-location" className="text-ink mb-2 block text-sm font-medium">
+                Location
+              </label>
+              <select
+                id="filters-location"
+                className="bg-surface border-border text-ink w-full rounded-md border px-3 py-2"
+              >
                 <option>Any</option>
                 <option>Paris</option>
                 <option>Tokyo</option>
@@ -89,17 +96,20 @@ export const Left: Story = {
         </SheetHeader>
         <div className="px-6 py-4">
           <nav className="flex flex-col gap-2">
-            <a href="#" className="text-ink hover:bg-surface-raised rounded-md px-3 py-2">
+            {/* Real paths rather than `href="#"`: a nav link with no destination is
+                announced as a link and then goes nowhere, and the placeholder has a
+                habit of surviving into production. These are the app's actual routes. */}
+            <a href="/" className="text-ink hover:bg-surface-raised rounded-md px-3 py-2">
               Home
             </a>
-            <a href="#" className="text-ink hover:bg-surface-raised rounded-md px-3 py-2">
+            <a href="/stays" className="text-ink hover:bg-surface-raised rounded-md px-3 py-2">
               Search
             </a>
-            <a href="#" className="text-ink hover:bg-surface-raised rounded-md px-3 py-2">
+            <a href="/bookings" className="text-ink hover:bg-surface-raised rounded-md px-3 py-2">
               My Bookings
             </a>
-            <a href="#" className="text-ink hover:bg-surface-raised rounded-md px-3 py-2">
-              Settings
+            <a href="/favorites" className="text-ink hover:bg-surface-raised rounded-md px-3 py-2">
+              Favorites
             </a>
           </nav>
         </div>
@@ -194,7 +204,9 @@ export const MobileFilters: Story = {
   render: () => (
     <div className="min-h-screen p-4">
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-ink text-2xl font-bold">Search Results</h1>
+        {/* `<h1>` is reserved for the brand mark repo-wide, so a page-shaped story
+            starts at `<h2>` — the tag is document hierarchy, the size is a token. */}
+        <h2 className="text-ink text-2xl font-bold">Search Results</h2>
         <Sheet defaultOpen>
           <SheetTrigger className="bg-accent text-accent-contrast hover:bg-accent-hover rounded-md px-4 py-2">
             Filters
@@ -207,24 +219,36 @@ export const MobileFilters: Story = {
             </SheetHeader>
             <div className="px-6 py-4">
               <div className="flex flex-col gap-6">
-                <div>
-                  <label className="text-ink mb-2 block text-sm font-medium">Price per night</label>
+                {/*
+                  `fieldset`/`legend` rather than a `label`: a label owns exactly ONE
+                  control, and both of these groups own several. A floating label above a
+                  pair of inputs looks associated and is associated with nothing — the
+                  screen reader reads "Min, edit" with no hint that it is a price. Hence
+                  the legend for the group and an aria-label per input, because a
+                  placeholder is a hint, never a name.
+                */}
+                <fieldset>
+                  <legend className="text-ink mb-2 block text-sm font-medium">
+                    Price per night
+                  </legend>
                   <div className="flex items-center gap-2">
                     <input
                       type="number"
                       placeholder="Min"
+                      aria-label="Minimum price per night"
                       className="bg-surface border-border text-ink w-full rounded-md border px-3 py-2"
                     />
                     <span className="text-ink-muted">to</span>
                     <input
                       type="number"
                       placeholder="Max"
+                      aria-label="Maximum price per night"
                       className="bg-surface border-border text-ink w-full rounded-md border px-3 py-2"
                     />
                   </div>
-                </div>
-                <div>
-                  <label className="text-ink mb-2 block text-sm font-medium">Amenities</label>
+                </fieldset>
+                <fieldset>
+                  <legend className="text-ink mb-2 block text-sm font-medium">Amenities</legend>
                   <div className="flex flex-col gap-2">
                     <label className="flex items-center gap-2">
                       <input type="checkbox" />
@@ -239,7 +263,7 @@ export const MobileFilters: Story = {
                       <span className="text-ink text-sm">Kitchen</span>
                     </label>
                   </div>
-                </div>
+                </fieldset>
               </div>
             </div>
             <SheetFooter>

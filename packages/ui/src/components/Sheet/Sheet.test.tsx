@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitForElementToBeRemoved } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { renderWithInstantMotion } from '../../test/motion.tsx';
 import {
   Sheet,
   SheetClose,
@@ -87,5 +89,66 @@ describe('Sheet', () => {
     );
 
     expect(screen.getByText('Custom content')).toBeTruthy();
+  });
+
+  /** Same regression as Dialog — see Dialog.test.tsx for the full story. */
+  it('renders nothing while closed', () => {
+    render(
+      <Sheet open={false}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Filters</SheetTitle>
+          </SheetHeader>
+        </SheetContent>
+      </Sheet>,
+    );
+
+    expect(screen.queryByText('Filters')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('.fixed.inset-0')).toHaveLength(0);
+  });
+
+  it('removes the sheet from the document when it is dismissed', async () => {
+    const user = userEvent.setup();
+
+    renderWithInstantMotion(
+      <Sheet defaultOpen>
+        <SheetContent>
+          <SheetClose />
+          <SheetHeader>
+            <SheetTitle>Filters</SheetTitle>
+          </SheetHeader>
+        </SheetContent>
+      </Sheet>,
+    );
+
+    await user.click(screen.getByLabelText('Close'));
+
+    await waitForElementToBeRemoved(() => screen.queryByText('Filters'));
+    expect(document.querySelectorAll('.fixed.inset-0')).toHaveLength(0);
+  });
+
+  /**
+   * `side` used to be a ternary chain feeding Motion and a lookup feeding the
+   * className, which is two places to forget an edge. Asserting one class from
+   * each side pins that both maps still have all four keys.
+   */
+  it.each([
+    ['left', 'left-0'],
+    ['right', 'right-0'],
+    ['top', 'top-0'],
+    ['bottom', 'bottom-0'],
+  ] as const)('positions a %s sheet against that edge', (side, edgeClass) => {
+    render(
+      <Sheet defaultOpen>
+        <SheetContent side={side}>
+          <SheetHeader>
+            <SheetTitle>Filters</SheetTitle>
+          </SheetHeader>
+        </SheetContent>
+      </Sheet>,
+    );
+
+    expect(screen.getByRole('dialog')).toHaveClass(edgeClass);
   });
 });

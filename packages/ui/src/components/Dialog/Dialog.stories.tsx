@@ -196,9 +196,9 @@ export const CustomCloseButton: Story = {
         </DialogHeader>
         <div className="px-6 py-4">
           <p className="text-ink">
-            The aria-label prop on DialogClose overrides the default "Close dialog" label. This is
-            useful when the dialog has a specific context (e.g., "Dismiss notification", "Cancel
-            booking").
+            The aria-label prop on DialogClose overrides the default “Close dialog” label. This is
+            useful when the dialog has a specific context (e.g., “Dismiss notification”, “Cancel
+            booking”).
           </p>
         </div>
       </DialogContent>

@@ -58,7 +58,6 @@ when a phase lands and the full gate is green.
 - **ui:** wire Tailwind into Storybook — it had never once run (`4be9337`)
 - **ui:** add the primitive dependencies to the catalog (`88fe51c`)
 
-
 ## [0.2.0] — 2026-07-31 — Data layer
 
 Everything the app will read and write, and nothing that renders yet. `packages/schemas`

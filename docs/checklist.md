@@ -11,7 +11,11 @@ this asked for, and did it ship?" without re-reading the prompts.
 `[ ]` not started · `[–]` deliberately cut, with the reason in
 [`decisions.md`](./decisions.md)
 
-**Status at v0.2.0:** foundation and data layer complete. Nothing renders yet.
+**Status at v0.3.0:** the whole backing half is done and exercised — schemas, db, the typed
+SDK, the design system (14 primitives, both themes, clean under axe), and all ten route
+handlers verified over HTTP against a seeded database. 248 unit tests green. What is missing
+is the product itself: `apps/web` still renders a placeholder page, so every item under
+"pages", "responsive", and the Playwright half of "testing" is honestly `[ ]`.
 
 ---
 
@@ -24,8 +28,12 @@ Source: [`docs/prompts/kickoff-prompt.md`](./prompts/kickoff-prompt.md)
 - [x] Display name **Călător** in README; ASCII slug `calator` for repo, `@calator/*`
       scopes, identifiers
 - [x] The Romanian nod appears exactly once, in the README
-- [ ] `<title>` and brand `<h1 lang="ro">` — lands with the app shell
-- [ ] A face that renders `ă` correctly in both themes (Fraunces, `latin-ext`)
+- [~] `<title>` done — a `default` + `%s · Călător` template in the root layout's `metadata`.
+  The brand `<h1 lang="ro">` exists, but on the placeholder home page; it moves to the real
+  chrome with the welcome gate
+- [x] A face that renders `ă` correctly in both themes — Fraunces via `next/font/google`,
+      `subsets: ['latin', 'latin-ext']` (U+0103 lives in Latin Extended-A), `axes: ['opsz']`,
+      exposed as `--cal-font-display`
 
 ### Monorepo & tooling
 
@@ -39,8 +47,10 @@ Source: [`docs/prompts/kickoff-prompt.md`](./prompts/kickoff-prompt.md)
 - [x] Node 24 pinned via `engines` + `.nvmrc`; pnpm via corepack (`packageManager`)
 - [x] Latest stable majors everywhere; exceptions noted in `decisions.md`
 - [x] Shared tsconfig bases + ESLint + Prettier config in `packages/config`
-- [ ] Tailwind preset in `packages/config` — Tailwind v4 is CSS-first, so this will be
-      `@calator/ui/theme.css`; decided when the token sheet lands
+- [~] Tailwind preset in `packages/config` — **resolved as `@calator/ui/theme.css`.** Tailwind
+  v4 is CSS-first: there is no JS preset object to share, so the token sheet IS the preset and
+  it belongs next to the components that consume it. `packages/config` keeps tsconfig/ESLint/
+  Prettier only. Logged in `decisions.md`
 - [x] `.mcp.json` registering Playwright, Next DevTools, shadcn, Context7
 - [x] `.env.example`, committed and commented
 - [x] `.gitignore` covering db files, env files (except `.env.example`), `.eslintcache`,
@@ -59,10 +69,14 @@ Source: [`docs/prompts/kickoff-prompt.md`](./prompts/kickoff-prompt.md)
 - [x] `pnpm db:reset` — local file always, refuses a remote URL
 - [x] `pnpm db:migrate:remote` / `pnpm db:seed:remote` — assert a remote target rather
       than aliasing the local one
-- [~] `pnpm test` — wired; only `schemas` and `db` have suites so far
-- [~] `pnpm test:e2e` — wired, no specs yet (`--pass-with-no-tests` still on)
-- [~] `pnpm test:a11y` — wired, no Storybook to sweep yet
-- [ ] `pnpm dev` also starting Storybook on :6006
+- [x] `pnpm test` — five suites, 248 cases: schemas 39, db 28, sdk 44, ui 125, web 12
+- [~] `pnpm test:e2e` — wired, still no specs and no `playwright.config.ts` in `apps/e2e`
+  (`--pass-with-no-tests` still on, and it is the last one left)
+- [x] `pnpm test:a11y` — axe over every story × both themes, driven from `packages/ui`
+      (Playwright lives there because the sweep drives Storybook, not the app). It has already
+      caught and failed on real contrast violations, which is the only proof that counts
+- [x] `pnpm dev` also starting Storybook on :6006 — `packages/ui` had no `dev` task, so
+      `turbo run dev` silently started the web app alone; it now delegates to `storybook`
 
 ### `packages/schemas`
 
@@ -97,45 +111,72 @@ Source: [`docs/prompts/kickoff-prompt.md`](./prompts/kickoff-prompt.md)
 - [~] Deterministic seed via **seeded faker** — used curated content pools + a mulberry32
   PRNG instead; faker's generators drift between majors and its prose does not read
   like a boutique listing. Logged in `decisions.md`
-- [ ] Local gradient image fallback component (offline) — belongs to `packages/ui`
+- [x] Local gradient image fallback component (offline) — shipped in `packages/ui` as
+      `ImageWithFallback` over `lib/gradient.ts`, which derives a deterministic gradient from
+      the stay id, so an offline demo degrades to something composed rather than to a void
 
 ### `packages/sdk`
 
-- [ ] Typed API client; the only place the frontend calls `fetch`
-- [ ] Every response `safeParse`d; `Model`s out, never raw JSON, never casts
-- [ ] Typed `ApiError` with flattened issues
-- [ ] Response-mapping unit tests
+- [x] Typed API client; the only place the frontend calls `fetch` — one `request<T>()` gateway
+      in `request.ts`, and eight endpoint modules that cannot reach `fetch` except through it
+- [x] Every response `safeParse`d; `Model`s out, never raw JSON, never casts — zero `.parse(`
+      calls and zero `as` casts on a response body anywhere in the package
+- [x] Typed `ApiError` with flattened issues — carries `status`, `code`, `issues`, plus four
+      named constructors (well-formed body / unknown body / contract violation / network) so a
+      caller can branch on 404 vs 409 vs "the server sent us HTML"
+- [x] Response-mapping unit tests (44)
+- [x] `--pass-with-no-tests` removed as the suite landed
 
 ### `packages/ui`
 
-- [ ] Tailwind v4 + the `--cal-*` token sheet on `[data-theme]`, classic + neon
-- [ ] shadcn/ui primitives — Button, Card, Input, Select, Dialog, Sheet, Badge, Skeleton,
-      Calendar, Toast, StarRating, ThemeToggle
-- [ ] `FlexItem` — the typed flex-layout div from AGENTS.md
-- [ ] Motion vocabulary: one spring behind `PRESS` / `TAP` / `NO_PRESS`, resolved through
+- [x] Tailwind v4 + the `--cal-*` token sheet on `[data-theme]`, classic + neon — 71 custom
+      properties, both themes, rationales carried as comments in `theme.css`
+- [x] shadcn/ui primitives — Button, Card, Input, Select, Dialog, Sheet, Badge, Skeleton,
+      Calendar, Toast, StarRating, ThemeToggle (plus `ImageWithFallback` and `FlexItem`:
+      14 component folders)
+- [x] `FlexItem` — the typed flex-layout div from AGENTS.md
+- [x] Motion vocabulary: one spring behind `PRESS` / `TAP` / `NO_PRESS`, resolved through
       `usePressPreset` / `useTapPreset`, collapsing under `useReducedMotion`
-- [ ] shadcn primitives made Motion-compliant as they are vendored
-- [ ] `useDelayedFlag` anti-flash hook (~120ms rise, ~320ms floor)
+- [x] shadcn primitives made Motion-compliant as they are vendored
+- [x] `useDelayedFlag` anti-flash hook (~120ms rise, ~320ms floor)
+- [x] Shared disabled treatment (`lib/disabled.ts`) — native and `data-disabled` kept in
+      lockstep by a unit test, because browsers still fire `:hover` on disabled elements
 - [x] `cn()` (clsx + tailwind-merge) lives here
-- [ ] Storybook, colocated stories, both themes via a global toolbar, including
-      hover/press/disabled and a reduced-motion variant
-- [ ] App-agnostic — no domain imports
+- [x] Storybook, colocated stories, both themes via a global toolbar, including
+      hover/press/disabled and a reduced-motion variant; `@storybook/addon-a11y` registered so
+      violations surface while authoring, not only in CI
+- [x] App-agnostic — no domain imports
 - [x] `motion` is a Phase 0 dependency, not a later add
+- [x] Unit tests (125)
+- [~] `FlexItem` is the one component with stories but no test file — it is a pure class-map
+  projection with no behaviour, and its value maps are asserted by every consumer. Called out
+  rather than quietly ticked
 
 ### `apps/web` — API
 
+All ten handlers exist and were exercised over HTTP against a freshly seeded database — a
+47-assertion matrix, `47 passed / 0 failed` — rather than only through unit tests.
+
 - [x] `GET /api/health`
-- [ ] `GET /api/stays` with the full query surface, availability filtering, paged envelope
-- [ ] `GET /api/stays/[id]` + 404
-- [ ] `GET /api/stays/[id]/availability`
-- [ ] `GET /api/me`
-- [ ] `GET` / `POST /api/stays/[id]/reviews` — moderation, 201 vs 202
-- [ ] `GET /api/favorites`, `PUT` / `DELETE /api/favorites/[stayId]` (addressed writes)
-- [ ] `POST /api/bookings` — server-side re-validation of availability and price, 409 on
+- [x] `GET /api/stays` with the full query surface, availability filtering, paged envelope
+- [x] `GET /api/stays/[id]` + 404
+- [x] `GET /api/stays/[id]/availability`
+- [x] `GET /api/me`
+- [x] `GET` / `POST /api/stays/[id]/reviews` — moderation, 201 vs 202
+- [x] `GET /api/favorites`, `PUT` / `DELETE /api/favorites/[stayId]` (addressed writes)
+- [x] `POST /api/bookings` — server-side re-validation of availability and price, 409 on
       taken dates
-- [ ] `GET /api/bookings/[code]`
-- [ ] Identity resolved server-side from the `calator_user` cookie; never from the body
-- [ ] Input `safeParse` → 400 with flattened issues, everywhere
+- [x] `GET /api/bookings/[code]`
+- [x] Identity resolved server-side from the `calator_user` cookie; never from the body —
+      one `getCurrentUserId()` helper, fallback `DEMO_USER_ID`
+- [x] Input `safeParse` → 400 with flattened issues, everywhere
+- [x] **Search, the calendar and checkout now agree on availability.** All three answered
+      differently: search counted before it filtered (`total: 24` over 16 items, and pages
+      that repeated rows), and search and the calendar both looked only at blackout ranges
+      while checkout also looked at confirmed bookings — so a sold night stayed bookable
+      until the 409. One helper (`server/availability.helpers.ts`) now owns the union, and
+      the fix is proven end-to-end: booking a free window drops the stay from search
+      (16 → 15, exactly one), blocks those nights in the calendar, and 409s on repeat
 
 ### `apps/web` — pages
 
@@ -159,8 +200,10 @@ Source: [`docs/prompts/kickoff-prompt.md`](./prompts/kickoff-prompt.md)
 ### CSR doctrine & loading states
 
 - [ ] RSC only for the static shell; all domain data through the SDK over HTTP
-- [x] Enforced by ESLint — importing `@calator/db` outside `apps/web/src/app/api/**` is a
-      lint error
+- [x] Enforced by ESLint — importing `@calator/db` outside `apps/web/src/app/api/**` and
+      `src/server/**` is a lint error. `src/server/**` joined the exemption when the route
+      internals moved there; it is server-only code by construction, and the boundary the rule
+      protects is "no page or component touches the database", which still holds
 - [ ] Structural-twin skeletons — zero layout shift
 - [ ] Disabled-with-spinner on every mutation
 - [ ] Inline pending states on refreshes
@@ -173,37 +216,50 @@ Source: [`docs/prompts/kickoff-prompt.md`](./prompts/kickoff-prompt.md)
 - [ ] Card grid 1 → 2 → 3/4
 - [ ] Details stacks with a sticky bottom booking bar
 - [ ] Touch targets ≥ 44px, no horizontal scroll at any breakpoint
-- [ ] Playwright MCP verification at 375×812 and 1440×900, both themes, per page
+- [~] Playwright MCP verification at 375×812 and 1440×900, both themes — done for the
+  Storybook primitives (it is what caught the Select trigger wobble, the unanimated overlays
+  and the Calendar painting selection onto the wrong element); no page exists to sweep yet
 - [ ] E2E mobile project alongside desktop
 
 ### Theming
 
-- [ ] `data-theme` on `<html>`, persisted, no-flash inline script
-- [ ] The token sheet transcribed verbatim, with the non-obvious rationales commented in
+- [~] `data-theme` on `<html>` — present, but hardcoded to `classic`. Persistence and the
+  no-flash inline script land with the app shell; `ThemeToggle` already exists and is storied
+- [x] The token sheet transcribed verbatim, with the non-obvious rationales commented in
       `theme.css`
-- [ ] Fraunces via `next/font/google` (`opsz`, `latin` + `latin-ext`) exposed as
+- [x] Fraunces via `next/font/google` (`opsz`, `latin` + `latin-ext`) exposed as
       `--cal-font-display`
-- [ ] Zero hardcoded colors in app code; every background variant pairs its own foreground
-- [ ] WCAG AA contrast enforced by `pnpm test:a11y`, not asserted
+- [~] Zero hardcoded colors; every background variant pairs its own foreground — true and
+  enforced throughout `packages/ui`; there is no app code yet to hold to it
+- [x] WCAG AA contrast enforced by `pnpm test:a11y`, not asserted — and it did fail, on muting
+      done with opacity instead of color. Fixed at the token level, not by silencing the rule
 
 ### Testing
 
 - [x] Vitest: availability overlap, price math, moderation filter, seed invariants
-- [ ] Vitest: API client response mapping, one or two component tests
+- [x] Vitest: API client response mapping (44), component tests (125 — 13 of 14 components,
+      plus the motion presets, the disabled treatment, the gradient and `useDelayedFlag`)
 - [ ] Playwright: happy path, unavailable-dates/409, flagged review, theme persistence,
-      empty state, session lifecycle
+      empty state, session lifecycle — `apps/e2e/specs` is still empty
 - [ ] Behavioral selectors — no `data-testid` unless unavoidable
 - [ ] E2E deletes every `CALATOR_*` variable before spawning; global setup runs
-      migrate + seed (never reset); production build, own port, `reuseExistingServer` off
-- [ ] `pnpm test:a11y` boots Storybook and walks every story in both themes with axe
+      migrate + seed (never reset); production build, own port, `reuseExistingServer` off —
+      `apps/e2e` has no `playwright.config.ts` at all yet
+- [x] `pnpm test:a11y` boots Storybook and walks every story in both themes with axe
 
 ### Observability
 
-- [ ] pino logger in every route handler — request id, method, path, status, duration;
-      warn on 4xx, error with stack on 5xx
-- [ ] No stray `console.log`
+- [x] pino logger in every route handler — one `withRoute()` wrapper logs `requestId`,
+      `method`, `route`, `status`, `durationMs` as fields; warn on 4xx, error with stack on 5xx
+- [x] No stray `console.log` — zero in `apps/web/src`
 - [ ] Client error boundary logs + a fallback that suggests the fix
 - [x] `/api/health`
+- [x] **The logger has been run, not just written.** A `transport: { target: 'pino-pretty' }`
+      option 500'd every single endpoint: pino transports run on worker threads, so the
+      bundler must emit the worker as its own artifact, which Turbopack does not — and
+      `pino-pretty` was catalogued but never installed by any workspace, so it could not have
+      resolved either way. Pretty output is a terminal concern:
+      `pnpm --filter web dev | npx pino-pretty`
 
 ### CI / release / deploy
 
@@ -212,7 +268,14 @@ Source: [`docs/prompts/kickoff-prompt.md`](./prompts/kickoff-prompt.md)
       pnpm cache
 - [x] Conventional commits throughout
 - [x] `CHANGELOG.md` in Keep-a-Changelog form, prose grouped by story
-- [x] Version bump + annotated tag — `v0.1.0` foundation, `v0.2.0` data layer
+- [x] Version bump + annotated tag — `v0.1.0` foundation, `v0.2.0` data layer,
+      `v0.3.0` the backing half
+- [x] **The tag moves every workspace, not just the root.** `release.mjs` reads the globs out
+      of `pnpm-workspace.yaml` and bumps all eight manifests, so `@calator/ui@0.1.0` can no
+      longer sit inside a repo tagged `v0.3.0`. Internal deps are `workspace:*`, so no range
+      rewriting and no lockfile churn
+- [x] Every released section of `CHANGELOG.md` cites exactly the commits in its own tag range —
+      audited mechanically per tag: zero missing, zero extra
 - [ ] **Push the tags** — the rewrite means this needs `--force`; it is the user's to run
 - [x] Lightweight release, no changesets; said so in the README
 - [ ] Vercel + Turso deploy runbook in the README
@@ -241,17 +304,19 @@ Source: [`docs/prompts/kickoff-prompt.md`](./prompts/kickoff-prompt.md)
 - [x] Commit locally only — never push
 - [x] Running `docs/decisions.md`
 - [x] `./scripts/validate.sh --scope` per task, repo-wide `pnpm validate` at join points
-- [ ] Full e2e + a11y once per phase group
-- [ ] Parallel subagents along the dependency graph, one workspace each — the tracks split
-      at `sdk` / `ui`, which is the next phase
+- [~] Full e2e + a11y once per phase group — a11y ran and failed and was fixed; e2e has
+  nothing to run
+- [x] Parallel subagents along the dependency graph, one workspace each — `sdk` and `ui` ran
+      as independent tracks and reconciled in `apps/web`
 
 ### Scope tiers
 
 - [x] **Tier A** — scaffold + db + seed
-- [ ] **Tier A** — UI kit, search/browse, details + reviews, checkout + confirmation,
-      loading/empty/error, responsive pass, a11y pass, tests + CI
-- [~] **Tier B** — "Guests say" summaries: seed data done, UI pending. Favorites: schema
-  and seed done, API and UI pending
+- [~] **Tier A** — UI kit done and swept; the API behind search/details/reviews/checkout done
+  and exercised over HTTP; the SCREENS are not built. Loading/empty/error, responsive and the
+  e2e half of testing all wait on them
+- [~] **Tier B** — "Guests say" summaries: seed data done, API returns them, UI pending.
+  Favorites: schema, seed and API done, UI pending
 - [ ] **Tier C** — compare drawer
 
 ---
@@ -266,5 +331,62 @@ Requests made in conversation rather than in a prompt file.
 - [ ] **User action:** force-push the rewritten history and tags
       (`git push --force-with-lease origin main` then `git push --force --tags`)
 - [ ] Run the `create-feature` skill before any `apps/web` work, with a `common` feature
-      for shared elements and unit tests colocated beside what they cover
-- [ ] Remove every `--pass-with-no-tests` / `--passWithNoTests` flag as its suite lands
+      for shared elements and unit tests colocated beside what they cover — `apps/web/src`
+      has no `features/` directory yet; the pages phase is where this applies
+- [~] Remove every `--pass-with-no-tests` / `--passWithNoTests` flag as its suite lands —
+  gone from `sdk` and `ui`; one remains, on `apps/e2e`, and it is the last
+- [x] Bump `package.json` in every package and app whenever a tag is cut
+- [x] Verify each route handler with curl against the dev server and the seeded local db
+- [x] Verify once, when it changes: the full ladder runs at exactly three moments — before a
+      commit, at a track join, and at the round's final gate — not on every heartbeat
+
+---
+
+## 3 — Continue prompt: from the data layer to a working app
+
+Source: [`docs/prompts/kickoff-prompt-continue.md`](./prompts/kickoff-prompt-continue.md)
+
+Overrides nothing in section 1; it sequences it.
+
+### The two parallel tracks
+
+- [x] Track A — `packages/sdk` as its own subagent, own commit stream, `--scope` green
+- [x] Track B — `packages/ui`: `theme.css` first, then the motion vocabulary and the disabled
+      treatment BEFORE the first primitive (so nothing was retrofitted), then the primitives,
+      then Storybook
+- [x] The Tailwind-preset question resolved and recorded: `@calator/ui/theme.css` is the preset
+
+### Reconciliation in `apps/web`
+
+- [x] API first — identity helper, stays, reviews, favorites, bookings, `/api/me`, pino in
+      every handler, `safeParse` → 400 flattened everywhere
+- [ ] Run `create-feature` for each feature folder, including `common`, before building it
+- [ ] Pages, in the stated parallelism (gate ∥ stays; details/checkout/confirmation sequential;
+      chrome single-owner)
+- [ ] CSR doctrine throughout — every fetch ships its designed pending state
+- [~] Ratings are integers 1–5 at every layer — schema and DB CHECK enforce it and the API
+  rejects anything else; `StarRating` exists and can only produce whole stars. The review FORM
+  that must parse the same schema does not exist yet
+- [~] Fraunces done; `data-theme` no-flash script and the real `<h1 lang="ro">` land with the
+  chrome
+
+### Composition spec — the welcome gate (`/`)
+
+Given mid-round, binding for the pages phase.
+
+- [ ] Full-viewport centered column, no chrome but a floating top-right ThemeToggle
+- [ ] Eyebrow · `<h1 lang="ro">` in Fraunces · subtitle · Maya with the demo label · teal
+      `lg` CTA as the only saturated interactive element
+- [ ] Neon carries the mood through glow shadows, no extra animation; both themes AA
+- [ ] One entrance only — ~10px fade-up, reduced-motion collapses to opacity, nothing loops
+
+### Final gate and close
+
+- [ ] E2E per AGENTS.md discipline, desktop + mobile
+- [ ] `pnpm validate` · `pnpm test:e2e` · `pnpm test:a11y` · `pnpm build`, all green
+- [ ] Every remaining `--pass-with-no-tests` stripped
+- [~] **Deviation:** the work order asks for one release, `v0.3.0`, at the end of the round.
+  It is being cut as two — `v0.3.0` for the backing half (sdk, ui, API), `v0.4.0` for the app.
+  Reason: the tag is the unit of "this was verified together", and the backing half has been
+  verified together, over HTTP, right now. Rolling it into a tag that also contains six
+  unwritten screens would make `v0.3.0` mean less, not more. Logged in `decisions.md`

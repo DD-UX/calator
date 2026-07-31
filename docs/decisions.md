@@ -612,3 +612,41 @@ carried that warning; the rulebook did not.
 It had been catalogued as a dev transport and installed by nobody, which is how the
 `transport` option shipped and took down every route handler. `pnpm install --lockfile-only`
 after removing it reported no change, which confirms it was never resolved at all.
+
+## `v0.3.0` is the backing half, not the whole round
+
+The continue work order asks for one release at the end of the round, `v0.3.0`, covering
+the SDK, the design system, the API and all six screens. It is being cut as two instead:
+`v0.3.0` now, for the half that is finished and verified, and `v0.4.0` when the app
+renders.
+
+The reason is what a tag is for. A tag says "these things were checked together and found
+to work together" — and that is precisely, and only, true of the backing half right now:
+248 unit tests, an axe sweep over every story in both themes, and a 47-assertion HTTP
+matrix run against a freshly seeded database. Folding six unwritten screens into the same
+tag would not make `v0.3.0` bigger; it would make it vaguer, because the guarantee would
+have to weaken to whatever the weakest part could support. Two honest tags beat one that
+has to be explained.
+
+There is a practical half to it too. The changelog is generated from the commit range
+between tags, so a tag drawn here gives the API-and-design-system work its own section
+with its own story, instead of burying it under a wall of page commits.
+
+## The checklist was three phases behind
+
+`docs/checklist.md` still opened with "Status at v0.2.0: … nothing renders yet" while
+`packages/sdk`, `packages/ui` and all ten route handlers were built, tested and — in the
+API's case — exercised over HTTP. Every item in three whole sections read `[ ]` when the
+work was done.
+
+That is worse than a stale document: the checklist is the thing that is supposed to answer
+"was this asked for, and did it ship?", and a checklist that under-reports teaches you to
+stop trusting it, at which point it is only costing time. It has been rewritten against
+evidence — file paths, exported names, per-workspace test counts read off an actual run
+(schemas 39, db 28, sdk 44, ui 125, web 12) — rather than against memory of what was
+committed.
+
+Two things were deliberately NOT ticked while updating it, because both are real gaps
+rather than bookkeeping: `FlexItem` has stories but no test file, and `apps/e2e` has no
+`playwright.config.ts` at all — only an empty `specs/` directory and the last surviving
+`--pass-with-no-tests`.

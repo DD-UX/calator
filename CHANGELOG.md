@@ -10,6 +10,16 @@ when a phase lands and the full gate is green.
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-07-31 — Green on a fresh clone — the folder libSQL never made
+
+### Fixed
+
+- **db:** create the folder libSQL will not create for itself (`cee7592`)
+
+### Documentation
+
+- describe the 0.4.0 release in prose (`04744fb`)
+
 ## [0.4.0] — 2026-07-31 — The app itself — every screen, and a browser that proves it
 
 Seven features, every screen of the golden path, and the first release where a machine
@@ -187,3 +197,4 @@ three cannot drift apart. No product code yet.
 [0.3.1]: https://github.com/DD-UX/calator/compare/v0.3.0...v0.3.1
 [0.3.2]: https://github.com/DD-UX/calator/compare/v0.3.1...v0.3.2
 [0.4.0]: https://github.com/DD-UX/calator/compare/v0.3.2...v0.4.0
+[0.4.1]: https://github.com/DD-UX/calator/compare/v0.4.0...v0.4.1

@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  formatDate,
+  formatDateLong,
+  formatDateRange,
+  formatGuests,
+  formatNights,
+} from './date.helpers.ts';
+
+describe('date.helpers', () => {
+  describe('formatDate', () => {
+    it('names the month instead of numbering it', () => {
+      expect(formatDate('2026-04-12')).toBe('12 Apr 2026');
+    });
+
+    it('renders the stored day, not the day before it', () => {
+      // The regression this pins: `new Date('2026-01-01')` is UTC midnight, which is
+      // 31 December in every timezone west of Greenwich. Anyone in the Americas would
+      // see their check-in date shifted back a day.
+      expect(formatDate('2026-01-01')).toBe('1 Jan 2026');
+    });
+  });
+
+  describe('formatDateLong', () => {
+    it('leads with the weekday', () => {
+      // No comma after the weekday: that is ICU's `en-IE` pattern, not an oversight.
+      // The assertion follows the locale rather than an English-US intuition about it.
+      expect(formatDateLong('2026-04-12')).toBe('Sun 12 April 2026');
+    });
+  });
+
+  describe('formatDateRange', () => {
+    it('drops the repeated month and year within one month', () => {
+      expect(formatDateRange('2026-04-12', '2026-04-16')).toBe('12 – 16 Apr 2026');
+    });
+
+    it('keeps both months when the trip crosses one', () => {
+      expect(formatDateRange('2026-04-28', '2026-05-03')).toBe('28 Apr – 3 May 2026');
+    });
+
+    it('keeps both years when the trip crosses one — the compaction may never hide that', () => {
+      expect(formatDateRange('2026-12-29', '2027-01-02')).toBe('29 Dec 2026 – 2 Jan 2027');
+    });
+  });
+
+  describe('formatNights / formatGuests', () => {
+    it('says "night" for one and "nights" for the rest', () => {
+      expect(formatNights(1)).toBe('1 night');
+      expect(formatNights(4)).toBe('4 nights');
+      expect(formatNights(0)).toBe('0 nights');
+    });
+
+    it('says "guest" for one and "guests" for the rest', () => {
+      expect(formatGuests(1)).toBe('1 guest');
+      expect(formatGuests(3)).toBe('3 guests');
+    });
+  });
+});

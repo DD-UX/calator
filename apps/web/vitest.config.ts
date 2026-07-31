@@ -12,6 +12,17 @@ import { defineConfig } from 'vitest/config';
  * dependency and a plugin's resolution order to reason about.
  */
 export default defineConfig({
+  /**
+   * Next.js compiles JSX itself, so `packages/config/tsconfig/next.json` sets
+   * `"jsx": "preserve"` — which is correct for the app and wrong for anything that is not
+   * Next. Vitest reads that setting, leaves the JSX untransformed, and every `.test.tsx`
+   * in this workspace dies at parse time with "Unexpected JSX expression".
+   *
+   * Stated here rather than changed in the tsconfig: `preserve` is what the framework
+   * wants, and this is the one consumer that has to be told otherwise. `packages/ui` never
+   * hit this because a react-library tsconfig already says `react-jsx`.
+   */
+  oxc: { jsx: { runtime: 'automatic' } },
   resolve: {
     alias: {
       '~': fileURLToPath(new URL('./src', import.meta.url)),

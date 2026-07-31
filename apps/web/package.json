@@ -16,11 +16,15 @@
     "@calator/schemas": "workspace:*",
     "@calator/sdk": "workspace:*",
     "@calator/ui": "workspace:*",
+    "@hookform/resolvers": "catalog:",
     "drizzle-orm": "catalog:",
+    "lucide-react": "catalog:",
+    "motion": "catalog:",
     "next": "catalog:",
     "pino": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-hook-form": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

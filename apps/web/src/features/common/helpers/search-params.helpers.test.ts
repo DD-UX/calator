@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  parseStaysQuery,
+  readTripParams,
+  staysQueryToSearchParams,
+  withTripParams,
+} from './search-params.helpers.ts';
+
+describe('search-params.helpers', () => {
+  describe('parseStaysQuery', () => {
+    it('applies the schema defaults to an empty URL', () => {
+      const query = parseStaysQuery(new URLSearchParams());
+
+      expect(query).toMatchObject({ sort: 'relevance', page: 1, pageSize: 12 });
+    });
+
+    it('coerces the numeric parameters the URL can only carry as strings', () => {
+      const query = parseStaysQuery(new URLSearchParams('page=3&guests=4&maxPrice=20000'));
+
+      expect(query).toMatchObject({ page: 3, guests: 4, maxPrice: 20000 });
+    });
+
+    it('drops a malformed parameter and keeps the rest of the search', () => {
+      // A URL is user-editable and arrives from bookmarks and typos. Losing the city
+      // someone typed because they also fat-fingered the guest count is the failure mode
+      // this rule exists to prevent.
+      const query = parseStaysQuery(new URLSearchParams('city=Lisbon&guests=-4'));
+
+      expect(query.city).toBe('Lisbon');
+      expect(query.guests).toBeUndefined();
+    });
+
+    it('drops a cross-field violation without discarding the fields that were fine', () => {
+      const query = parseStaysQuery(
+        new URLSearchParams('q=loft&checkIn=2026-04-16&checkOut=2026-04-12'),
+      );
+
+      expect(query.q).toBe('loft');
+      expect(query.checkOut).toBeUndefined();
+    });
+
+    it('never throws, whatever the URL says', () => {
+      expect(() =>
+        parseStaysQuery(new URLSearchParams('page=abc&pageSize=999&type=castle')),
+      ).not.toThrow();
+    });
+  });
+
+  describe('staysQueryToSearchParams', () => {
+    it('omits empty values rather than serializing them as bare keys', () => {
+      const params = staysQueryToSearchParams({ q: '', city: 'Porto', guests: undefined });
+
+      expect(params.toString()).toBe('city=Porto');
+    });
+
+    it('emits keys in a stable order, so one search is always one URL', () => {
+      const a = staysQueryToSearchParams({ sort: 'price_asc', city: 'Porto', page: 2 });
+      const b = staysQueryToSearchParams({ page: 2, sort: 'price_asc', city: 'Porto' });
+
+      expect(a.toString()).toBe(b.toString());
+    });
+
+    it('round-trips through the parser', () => {
+      const params = staysQueryToSearchParams({ city: 'Porto', guests: 3, sort: 'rating' });
+
+      expect(parseStaysQuery(params)).toMatchObject({
+        city: 'Porto',
+        guests: 3,
+        sort: 'rating',
+      });
+    });
+  });
+
+  describe('readTripParams / withTripParams', () => {
+    it('lifts only the three parameters that travel', () => {
+      const trip = readTripParams(
+        new URLSearchParams(
+          'city=Porto&checkIn=2026-04-12&checkOut=2026-04-16&guests=2&sort=price_asc',
+        ),
+      );
+
+      expect(trip).toEqual({ checkIn: '2026-04-12', checkOut: '2026-04-16', guests: '2' });
+    });
+
+    it('leaves the href untouched when there is no trip to carry', () => {
+      expect(withTripParams('/stays/alfama-tile-house', {})).toBe('/stays/alfama-tile-house');
+    });
+
+    it('carries the dates from a search into a details link', () => {
+      const trip = readTripParams(
+        new URLSearchParams('checkIn=2026-04-12&checkOut=2026-04-16&guests=2'),
+      );
+
+      expect(withTripParams('/stays/alfama-tile-house', trip)).toBe(
+        '/stays/alfama-tile-house?checkIn=2026-04-12&checkOut=2026-04-16&guests=2',
+      );
+    });
+
+    it('survives the two hops from search to details to checkout unchanged', () => {
+      const fromSearch = readTripParams(
+        new URLSearchParams('checkIn=2026-04-12&checkOut=2026-04-16&guests=2'),
+      );
+      const detailsUrl = withTripParams('/stays/alfama-tile-house', fromSearch);
+      const fromDetails = readTripParams(new URLSearchParams(detailsUrl.split('?')[1] ?? ''));
+
+      expect(fromDetails).toEqual(fromSearch);
+    });
+  });
+});

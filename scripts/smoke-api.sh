@@ -15,9 +15,11 @@
 #  * It COLLECTS failures instead of exiting on the first one, for the same reason
 #    validate.sh does: one run should tell you everything that is broken.
 #
-#  * The booking window is RANDOMIZED far into the future on every run. A fixed window
-#    would pass once and then 409 against its own leftovers forever, which is how a
-#    smoke test becomes a thing people delete. Each run books a window it owns.
+#  * The booking window is DISCOVERED, not assumed: the run walks forward through
+#    `/availability` until the endpoint itself says a window is clear. A fixed window
+#    409s against its own leftovers forever; a randomized one does the same, just
+#    later and less reproducibly. Every run writes three confirmed bookings that never
+#    get cleaned up, so the only honest way to pick a window is to ask.
 #
 #  * Assertions are about CONTRACTS, not seed values. "24 stays exist" would break the
 #    day someone adds a stay; "the envelope's total is consistent with its pages" holds
@@ -35,6 +37,7 @@ OWN_SERVER=0
 SERVER_PID=""
 LOG_FILE="tmp/smoke-api-server.log"
 BODY_FILE="tmp/smoke-api-body.json"
+HEAD_FILE="tmp/smoke-api-headers.txt"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -118,14 +121,23 @@ fi
 # ---------------------------------------------------------------------------
 
 # req <METHOD> <PATH> [JSON_BODY] [COOKIE] -> prints the status code, body in $BODY_FILE
+#
+# Response headers land in $HEAD_FILE too, because one of the things this script is here
+# to prove is not in any body: that `/api/session` sets an `httpOnly` cookie. A contract
+# that lives entirely in a header needs an assertion that can read one.
 req() {
   local method="$1" path="$2" body="${3:-}" cookie="${4:-}"
-  local args=(-s -o "$BODY_FILE" -w '%{http_code}' -X "$method" "${API}${path}")
+  local args=(-s -o "$BODY_FILE" -D "$HEAD_FILE" -w '%{http_code}' -X "$method" "${API}${path}")
 
   [[ -n "$body" ]] && args+=(-H 'Content-Type: application/json' -d "$body")
   [[ -n "$cookie" ]] && args+=(-H "Cookie: ${cookie}")
 
   curl "${args[@]}"
+}
+
+# header_has <extended-regex> -> true/false, over the last response's headers
+header_has() {
+  grep -Eiq "$1" "$HEAD_FILE" && echo true || echo false
 }
 
 # json <js-expression over `body`> -> prints the result
@@ -191,11 +203,44 @@ STAY_SLUG="$(json 'body.items[0].slug')"
 STAY_NIGHTLY="$(json 'body.items[0].nightlyPriceCents')"
 STAY_CLEANING="$(json 'body.items[0].cleaningFeeCents')"
 
-# A window this run owns: 200–400 days out, so it collides with neither the seeded
-# blackouts (90 days) nor a previous run of this script.
-OFFSET=$((200 + RANDOM % 200))
-CHECK_IN="$(node -e "const d=new Date();d.setUTCDate(d.getUTCDate()+${OFFSET});process.stdout.write(d.toISOString().slice(0,10))")"
-CHECK_OUT="$(node -e "const d=new Date();d.setUTCDate(d.getUTCDate()+${OFFSET}+3);process.stdout.write(d.toISOString().slice(0,10))")"
+# day_at <offset> -> the ISO date that many days from today
+day_at() {
+  node -e "const d=new Date();d.setUTCDate(d.getUTCDate()+$1);process.stdout.write(d.toISOString().slice(0,10))"
+}
+
+# A window this run owns — established by ASKING, not by hoping.
+#
+# This used to be `200 + RANDOM % 200` with a comment claiming each run booked a window
+# of its own. It doesn't: every run leaves three confirmed bookings behind, they
+# accumulate in the same 200-day band, and the collision eventually arrives — it did,
+# and it surfaced as `adjacent window → 409`, which reads exactly like a broken
+# half-open range check. A smoke test that fails for its own leftovers is a smoke test
+# people learn to ignore.
+#
+# So the run walks forward from a random start until `/availability` reports the next
+# eight days clear — enough for the 3-night booking, the adjacent 2-night one after it,
+# and slack. The endpoint under test is also the endpoint that answers the question,
+# which is the point: nothing here is hardcoded about what the database happens to hold.
+OFFSET=""
+for ((probe = 200 + RANDOM % 400; probe < 3000; probe += 8)); do
+  PROBE_FROM="$(day_at "$probe")"
+  PROBE_TO="$(day_at $((probe + 8)))"
+
+  req GET "/stays/${STAY_ID}/availability?from=${PROBE_FROM}&to=${PROBE_TO}" > /dev/null
+
+  if [[ "$(json 'body.blocked.length === 0')" == "true" ]]; then
+    OFFSET="$probe"
+    break
+  fi
+done
+
+if [[ -z "$OFFSET" ]]; then
+  echo "smoke-api.sh: no free 8-day window in the next 3000 days — run \`pnpm db:reset\`" >&2
+  exit 1
+fi
+
+CHECK_IN="$(day_at "$OFFSET")"
+CHECK_OUT="$(day_at $((OFFSET + 3)))"
 
 printf '%s  stay %s · window %s → %s (3 nights)%s\n' "$C_DIM" "$STAY_SLUG" "$CHECK_IN" "$CHECK_OUT" "$C_OFF"
 
@@ -415,10 +460,43 @@ check 'POST a shouting review → 202' 202 "$(req POST "/stays/${STAY_ID}/review
 check 'POST a shouting review → held for moderation' held "$(json 'body.outcome')"
 
 # ---------------------------------------------------------------------------
-# 9. Observability — every handler logged through pino
+# 9. The session cookie — written by the server, never by the client
+# ---------------------------------------------------------------------------
+#
+# The welcome gate could set `document.cookie` in three lines and skip this endpoint
+# entirely. It doesn't, and these assertions are what makes that a fact rather than an
+# intention: `httpOnly` means the client CANNOT write it, so identity is the server's to
+# decide and the browser's only to carry. Same rule as "no userId in request bodies",
+# enforced at the one place the rule could otherwise be walked around.
+
+section '9. session'
+
+check 'POST /api/session → 201' 201 "$(req POST '/session')"
+check 'POST /api/session → returns the user it became' usr_maya "$(json 'body.id')"
+check 'POST /api/session → sets the identity cookie' true "$(header_has '^set-cookie:.*calator_user=usr_maya')"
+# The three flags that make it the server's cookie: unreadable from JS, sent on every
+# path, and surviving arrival from a shared stay link.
+check 'POST /api/session → cookie is httpOnly' true "$(header_has '^set-cookie:.*calator_user.*httponly')"
+check 'POST /api/session → cookie is scoped to the whole app' true "$(header_has '^set-cookie:.*calator_user.*path=/')"
+check 'POST /api/session → cookie survives a cross-site entry' true "$(header_has '^set-cookie:.*calator_user.*samesite=lax')"
+
+# An endpoint that lets the caller name the identity it hands back is auth with the lock
+# left off. The body is not in any schema, so it must vanish.
+check 'POST /api/session with a forged userId → 201' 201 "$(req POST '/session' '{"userId":"usr_intruder"}')"
+check 'POST /api/session with a forged userId → still the demo user' usr_maya "$(json 'body.id')"
+check 'POST /api/session with a forged userId → cookie still names the demo user' true "$(header_has '^set-cookie:.*calator_user=usr_maya')"
+
+check 'DELETE /api/session → 204' 204 "$(req DELETE '/session')"
+check 'DELETE /api/session → expires the cookie' true "$(header_has '^set-cookie:.*calator_user=;.*max-age=0')"
+# Idempotent: "you are not signed in" is the state the caller asked for, so reporting it
+# as a failure would give the header's logout button an error case that means nothing.
+check 'DELETE /api/session again → still 204' 204 "$(req DELETE '/session')"
+
+# ---------------------------------------------------------------------------
+# 10. Observability — every handler logged through pino
 # ---------------------------------------------------------------------------
 
-section '9. observability'
+section '10. observability'
 
 if [[ $OWN_SERVER -eq 1 && -f "$LOG_FILE" ]]; then
   check 'pino logs carry a requestId' true "$(grep -c '"requestId"' "$LOG_FILE" > /dev/null && echo true || echo false)"

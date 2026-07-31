@@ -136,9 +136,32 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
+      # Two branches, mirroring `e2e`. The cache holds `~/.cache/ms-playwright` — the browser
+      # BINARIES. Chromium's system libraries (libnss3, libatk, libasound2…) are apt packages
+      # under /usr/lib, which that path does not cover, so on a cache HIT the browser is
+      # restored without them. `ubuntu-latest` happens to ship most of them today, which is
+      # why this job ran at all with only the miss branch — but "happens to" is not a
+      # dependency policy, and the runner image is not ours to pin.
+      #
+      # Sharing one cache key with `e2e` is deliberate and safe: both workspaces take
+      # `@playwright/test` from `catalog:`, which pnpm pins to a single 1.62.1, so both want
+      # the same browser revision. If those ever diverge, the key must gain a version.
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --filter ui exec playwright install --with-deps chromium
 
+      - name: Install Playwright system deps
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter ui exec playwright install-deps chromium
+
       - name: A11y
         run: pnpm test:a11y
+
+      # The sweep names the story, the theme and the axe rule on failure, but the trace is
+      # what shows the DOM that produced it.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: a11y-report
+          path: packages/ui/test-results/
+          retention-days: 7

@@ -183,6 +183,11 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
 
 ### `apps/web` — pages
 
+- [x] `features/common` — the foundation every page composes: `CurrentUser`/`Favorites`/
+      `Theme` contexts, `useAsyncResource` + `useInitialLoad`, `StayCard`, `FavoriteButton`,
+      `MoneyText`, `StateEmpty`/`StateError`, the date and search-param helpers, the `(app)`
+      layout. Single-owner and sequential by law 7, because every parallel track below
+      imports it. 16 files, 112 unit tests
 - [ ] `/` welcome gate — "Continue as Maya Santos", demo label, redirect when the cookie
       exists
 - [ ] `/stays` — search, filters behind an explicit Apply, sort, responsive grid, URL-synced
@@ -194,8 +199,12 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
       `4000 0000 0000 0002`, 409 recovery UI
 - [ ] `/confirmation/[code]` — survives refresh
 - [ ] `/favorites` (Tier B)
-- [ ] Global header — brand mark, heart with live count (the only favorites entry point),
-      ThemeToggle, user chip
+- [~] Global header — brand mark, ThemeToggle and the user chip are built and tested; the
+  favorites entry point moved INTO the account menu rather than sitting beside it as a
+  heart with a live count. A count in the header is a second source of truth for a
+  number the favorites page already owns, and it buys a badge nobody asked for; the
+  menu is where a person looks for "my things". Revisit if the sweep says the header
+  reads empty
 - [ ] Footer, error boundary, `not-found.tsx`
 - [ ] Link previews — `icon.svg`, title template, meta description, `metadataBase`,
       split-theme `opengraph-image.jpg`, `summary_large_image`

@@ -897,3 +897,77 @@ second run never 409s against the first run's leftovers — a smoke test that on
 a freshly seeded database tests the seed, not the API. And `apps/web`'s `dev`/`start`
 scripts now honour `PORT` rather than hardcoding 3000, because both this run and the e2e
 production build need a port of their own.
+
+### Step 2 plan: one foundation wave, then four features in parallel
+
+The dependency graph among the seven features is almost empty — they share a header, a
+stay card, a money formatter, a fetch state machine, and a set of URL shapes. So the plan
+is one **sequential foundation wave owned by a single author**, then features in parallel,
+because after the foundation lands no two features touch the same file.
+
+**Wave 0 (single owner):** `features/common` — the app shell and header, the current-user
+and favorites contexts, `StayCard` (the stays grid and the favorites list render the same
+card), `MoneyText`, the empty/error state pair, `useAsyncResource` + `useInitialLoad`, the
+`ROUTES` map, and `POST`/`DELETE /api/session`. The `ROUTES` map is the load-bearing part:
+it fixes every inter-feature URL contract — including which search parameters a stay card
+carries into details — so four agents can link at each other without ever opening each
+other's files.
+
+**Wave 1 (four parallel):** `welcome`, `stays`, `stay-details`, `favorites`.
+**Wave 2 (two parallel):** `checkout`, `confirmation`.
+**Wave 3 (single owner):** link previews, then the visual pass in both themes at both
+viewports.
+
+Two dependency additions, both required by rules already in AGENTS.md rather than chosen
+here. `react-hook-form` + `@hookform/resolvers` make the form validate with the _same_ zod
+schema the endpoint parses — the alternative is `useState` per field plus hand-wired
+`aria-invalid`/`aria-describedby`, which is how a form ends up disagreeing with its own
+API. And `motion`/`lucide-react` become direct dependencies of `apps/web`: they already
+arrive through `@calator/ui`, but pnpm's strict layout means importing a package you did
+not declare works until it doesn't.
+
+`POST /api/session` is a new eleventh endpoint. The welcome gate has to set `calator_user`
+and the header's logout has to clear it, and both are state changes the server owns — a
+client writing the identity cookie with `document.cookie` would be the one place in the
+app where identity is client-authored, which is precisely the line AGENTS.md draws. The
+smoke matrix grows to cover it in the same commit.
+
+### Wave 0 landed — three things the tree taught us on the way
+
+**`apps/web` had never been able to run a component test.** The first `.test.tsx` in the
+workspace died at parse time: `Unexpected JSX expression`, six files, zero tests
+collected. The cause is a correct setting seen by the wrong consumer —
+`packages/config/tsconfig/next.json` sets `"jsx": "preserve"` because Next compiles JSX
+itself, Vitest reads the same tsconfig, and so it hands untransformed JSX to the parser.
+`packages/ui` never hit it purely by accident of extending a `react-library` preset that
+says `react-jsx`. Fixed in `apps/web/vitest.config.ts` with `oxc: { jsx: { runtime:
+'automatic' } }` (Vite 8 transforms with Oxc, not esbuild) rather than by editing the
+tsconfig: `preserve` is what the framework wants, and exactly one consumer needs telling
+otherwise. Worth naming because law 8 — every component ships a colocated test — was
+unenforceable in this workspace until this line existed, and nothing was failing loudly
+enough to say so.
+
+**The smoke matrix was failing on its own leftovers.** `POST /api/bookings (adjacent
+window) → 409` read exactly like a broken half-open range check, which is the assertion
+most likely to be believed. It wasn't: the script picked its window with `200 + RANDOM %
+200`, under a comment claiming each run books a window it owns. It doesn't — every run
+writes three confirmed bookings into the same 200-day band and never cleans them up, so
+collision was a matter of when. Replaced hoping with asking: the run now walks forward in
+8-day steps querying `GET /stays/{id}/availability` until the endpoint itself reports a
+clear window. The API under test is also the API that answers the question, so nothing is
+hardcoded about what the database happens to hold. 98 assertions, 0 failures, including
+12 new ones over `/api/session` — among them that the identity cookie is `httpOnly` and
+that a forged `userId` in the body still yields the demo user.
+
+**The header's favorites entry point moved into the account menu.** The checklist asked
+for a heart with a live count beside the brand. A count in the header is a second source
+of truth for a number the favorites page already owns and has to keep in step through
+every optimistic write; the menu is also where a person actually looks for "my things".
+Logged rather than silently dropped — see the `[~]` in `docs/checklist.md`.
+
+One smaller correction, recorded because the reasoning is reusable: `useAsyncResource`
+kept its fetcher fresh by writing a ref during render, which React 19's `react-hooks/refs`
+rule rejects. The obvious modern answer, `useEffectEvent`, is wrong here — effect events
+may only be called from effects, and `load()` exists precisely to be called from handlers.
+The write moved into a dependency-less effect instead, with the `useRef` initializer
+covering the one render the effect has not yet followed.

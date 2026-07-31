@@ -1095,3 +1095,64 @@ opposite number `ConfirmationSkeleton` did not. Written here, along with a test 
 extracted notice and three additions to `CheckoutContent`'s spec — including one that
 asserts the request body by whole-literal equality, so an added `totalCents` or
 `cardNumber` fails rather than passing a subset match.
+
+## Wave 3a — link previews, and the 404 that was a 500
+
+**A `not-found.tsx` is a server component, and that is what found the bug.** Every 404 in
+the app — `/nope-does-not-exist`, an unknown stay slug, an unknown booking code —
+returned **500**. The cause was three levels away from the symptom: `packages/ui`'s
+`Button.tsx` calls `motion.create(Slot.Root)` at module scope but never declared
+`'use client'`. That worked for the entire build so far because `'use client'` is
+_inherited_: every consumer up to now was itself a client component, so the boundary was
+simply drawn one level up and nothing complained. A `not-found.tsx` has no reason to be a
+client component, so it is the first server module to import a button — and module
+evaluation inside the RSC graph threw before a single element rendered.
+
+Five more modules had the same latent defect (`ThemeToggle`, `StarRating`, `Input`,
+`motion/pressVariants`, `hooks/useDelayedFlag`); all six now declare the directive. The
+fix is pinned by `packages/ui/src/clientBoundary.test.ts`, which **reads the sources**
+rather than rendering them, because a jsdom test has no RSC graph and therefore cannot
+observe this class of bug at all — the kit's Storybook and its whole unit suite are
+client-side by construction, which is exactly why 200-odd green tests never saw it. The
+spec also asserts that the detection regexes match a module we can verify by eye, so a
+green tree cannot turn it into `expect([]).toEqual([])`.
+
+The general lesson is the one the smoke step was added for: **a check that never leaves
+the process cannot see a boundary bug.** Curling the route was cheap and found what four
+green `validate.sh` runs and sixteen passing unit tests could not.
+
+**Four error surfaces, not one, because they can recover different amounts.** Root
+`not-found.tsx` is chromeless and carries the brand `<h1>` (an unmatched URL may be
+someone's first contact with the product). `(app)/not-found.tsx` sits inside the chrome,
+where a client-side `notFound()` from a missing stay or booking lands, and drops the
+`<h1>` because the header already has it. `(app)/error.tsx` calls `reset()` rather than
+reloading, keeping the header, the theme and the scroll position. `global-error.tsx`
+_replaces_ the root layout, so it renders its own `<html>`/`<body>`, imports `globals.css`
+itself, and hardcodes `data-theme="classic"` — every `--cal-*` token in `theme.css` is
+defined under `[data-theme='classic']`/`[data-theme='neon']` and nowhere else, so without
+the attribute the crash screen has no colours at all. Its brand mark asks for `font-serif`
+rather than `font-display`, because `next/font` injects that variable through a className
+on the `<body>` this screen just replaced.
+
+**Two things React 19 does that the tests had to be taught.** Rendering `<html>` does not
+create a second one — React applies the props to `document.documentElement` and drops the
+children in place, so `container.querySelector('html')` returns null and looks exactly
+like a component that forgot to render it. The assertions target `document.documentElement`
+with a comment, so nobody re-runs that investigation.
+
+**Unknown slugs answer 200, and that is the CSR doctrine working.** `notFound()` fires
+client-side after the SDK sees a 404, so the server returns the shell. The consequence is
+that `/bookings/CAL-NOPEXX` renders the not-found screen under the tab title "Booking
+confirmed": `metadata` is only read from `layout`/`page` files, so a `not-found.tsx`
+cannot correct it, and doing it from the client would mean a `useEffect` and a client
+boundary on an otherwise static screen. Left as-is — the URLs a crawler actually meets
+are the unmatched ones, and those get the root 404 with a real status code.
+
+**The OG image is a committed binary with a committed source.** `scripts/opengraph-image.html`
+renders it and carries the regeneration command in its header, so it is a file someone can
+change rather than an artifact nobody can reproduce. The split is one centred copy of the
+wordmark drawn twice and clipped with `inset(0 50% 0 0)` / `inset(0 0 0 50%)`, so the seam
+runs _through_ the letterforms; two 600px columns would have centred each half separately
+and produced two half-words side by side. `icon.svg` draws the `Č` as paths — a `<text>`
+element would depend on a font the renderer may not have, and the breve is the half of the
+name people drop.

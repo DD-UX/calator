@@ -214,9 +214,25 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
   number the favorites page already owns, and it buys a badge nobody asked for; the
   menu is where a person looks for "my things". Revisit if the sweep says the header
   reads empty
-- [ ] Footer, error boundary, `not-found.tsx`
-- [ ] Link previews — `icon.svg`, title template, meta description, `metadataBase`,
-      split-theme `opengraph-image.jpg`, `summary_large_image`
+- [~] Error boundaries and `not-found.tsx` — four surfaces, each at the level that can
+  actually recover: root `not-found.tsx` (chromeless, carries the brand, for URLs that
+  match nothing), `(app)/not-found.tsx` (inside the chrome, where a client `notFound()`
+  from a missing stay or booking lands), `(app)/error.tsx` (`reset()` in place, so the
+  header, theme and scroll survive) and `global-error.tsx` (renders its own `<html>`,
+  because the root layout is the thing that failed). **No footer** — there is nothing to
+  put in it: no legal pages, no marketing links, no locale switcher. An empty bar at the
+  bottom of every screen is chrome pretending to be content
+- [x] Link previews — `icon.svg` (hand-drawn paths, so the `ă` needs no font),
+      `'%s · Călător'` title template, meta description, `metadataBase`, split-theme
+      `opengraph-image.jpg` + `.alt.txt`, `summary_large_image`. Regenerable from the
+      committed `scripts/opengraph-image.html`
+- [x] **The 404 routes have been hit over HTTP, not just unit-tested.** Doing so found a
+      real defect no unit test could: `packages/ui`'s `Button` calls `motion.create()` at
+      module scope without `'use client'`, so it worked only while every consumer was
+      itself a client component. `not-found.tsx` is a server component, and importing a
+      button there turned every 404 into a 500. Fixed across six modules and pinned by
+      `packages/ui/src/clientBoundary.test.ts`, which reads sources rather than rendering
+      them — jsdom has no RSC graph to break
 
 ### CSR doctrine & loading states
 
@@ -286,7 +302,13 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
 - [x] pino logger in every route handler — one `withRoute()` wrapper logs `requestId`,
       `method`, `route`, `status`, `durationMs` as fields; warn on 4xx, error with stack on 5xx
 - [x] No stray `console.log` — zero in `apps/web/src`
-- [ ] Client error boundary logs + a fallback that suggests the fix
+- [~] Client error boundary — the fallback suggests the fix (retry in place, or back to
+  search) and surfaces `error.digest`, which in production is the ONLY thread from what
+  the visitor saw to a line in the server log, since the stack is stripped before it
+  reaches the browser. There is deliberately **no** client-side log call: Next already
+  reports the thrown error server-side through the same pino pipeline, and an effect
+  whose only job is `console.error` is exactly the `useEffect` AGENTS.md exists to keep
+  out. Shipping errors to a collector is a "what I'd do next", not a mock worth faking
 - [x] `/api/health`
 - [x] **The logger has been run, not just written.** A `transport: { target: 'pino-pretty' }`
       option 500'd every single endpoint: pino transports run on worker threads, so the
@@ -495,7 +517,7 @@ section wins. Its binding laws change **how** the work is verified, not what shi
 - [x] Favorites — list + remove
 - [x] Global chrome — header, user menu, theme toggle, no flash (theme resolved from the
       cookie server-side)
-- [ ] Link previews — icon, title template, `metadataBase`, split-theme OG image
+- [x] Link previews — icon, title template, `metadataBase`, split-theme OG image
 - [~] Law 8: every component/context/helper/hook ships its colocated unit test in the same
   commit — held through waves 0 and 1 (the wave-1 audit found three untested
   stay-details components and closed them before the commit); re-checked per wave

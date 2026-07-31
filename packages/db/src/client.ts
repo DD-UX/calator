@@ -1,8 +1,10 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { createClient, type Client } from '@libsql/client';
 import { sql } from 'drizzle-orm';
 import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
 
-import { getDbConfig } from './env.ts';
+import { getDbConfig, localFilePath } from './env.ts';
 import * as schema from './schema.ts';
 
 /**
@@ -23,6 +25,14 @@ export function getDb(): DatabaseType {
   if (db) return db;
 
   const config = getDbConfig();
+
+  // libSQL creates the file, never the folder above it. `db/` is gitignored, so it is
+  // missing on a fresh clone and on CI and present everywhere the app has run once —
+  // which is precisely why the suite was green locally and red on the runner. Doing it
+  // here rather than in the migrate script covers every entry point: migrate, seed, the
+  // route handlers, and the unit tests.
+  const filePath = localFilePath(config.url);
+  if (filePath !== null) mkdirSync(dirname(filePath), { recursive: true });
 
   client = createClient(
     config.authToken === undefined

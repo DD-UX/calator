@@ -48,6 +48,26 @@ function resolveAuthToken(): string | undefined {
   return present('CALATOR_DB_AUTH_TOKEN') ?? present('CALATOR_TURSO_AUTH_TOKEN');
 }
 
+/**
+ * The filesystem path inside a `file:` URL, or `null` for a remote one.
+ *
+ * libSQL creates the database FILE if it is missing but not the DIRECTORY holding it —
+ * a missing parent surfaces as `SQLITE_CANTOPEN` (error 14), which reads like a
+ * permissions problem and is not one. `db/` is gitignored, so it is absent on every
+ * fresh clone and on every CI runner, and present on the machine of anyone who has run
+ * the app once. That asymmetry is what let this ship green.
+ *
+ * Query suffixes (`?mode=ro`) are stripped: they are URL, not path.
+ */
+export function localFilePath(url: string): string | null {
+  if (!url.startsWith('file:')) return null;
+
+  const withoutScheme = url.slice('file:'.length);
+  const queryAt = withoutScheme.indexOf('?');
+
+  return queryAt === -1 ? withoutScheme : withoutScheme.slice(0, queryAt);
+}
+
 export function getDbConfig(): DbConfig {
   const url = resolveUrl();
   const authToken = resolveAuthToken();

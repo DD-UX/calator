@@ -204,6 +204,36 @@ export const bookings = sqliteTable(
 /* -------------------------------------------------------------------------- */
 
 /**
+ * Guest reviews — a host's (the stay's) voice about a guest. Read-only in the UI,
+ * seeded to give the "About you" tab substance. Same rating rules as `reviews`:
+ * integer 1–5, CHECK-constrained at both layers.
+ */
+export const guestReviews = sqliteTable(
+  'guest_reviews',
+  {
+    id: text('id').primaryKey(),
+    stayId: text('stay_id')
+      .notNull()
+      .references(() => stays.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+
+    /** Integer 1–5, constrained at both layers — same law as `reviews`. */
+    rating: integer('rating').notNull(),
+    body: text('body').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    check('guest_reviews_rating_whole_stars', sql.raw(`rating BETWEEN ${RATING_MIN} AND ${RATING_MAX}`)),
+    index('guest_reviews_stay_idx').on(table.stayId),
+    index('guest_reviews_user_idx').on(table.userId),
+  ],
+);
+
+/* -------------------------------------------------------------------------- */
+
+/**
  * Authored at seed time to read like an LLM summary distilled from that stay's
  * reviews. One row per stay, so the stay id is the key.
  */

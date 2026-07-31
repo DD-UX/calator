@@ -10,6 +10,23 @@ when a phase lands and the full gate is green.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-07-31 — Data layer
+
+### Added
+
+- add the data layer — Zod contracts, Drizzle schema, deterministic seed (`403c9ae`)
+
+### Fixed
+
+- **release:** accept a bare `--` instead of rejecting it (`05110b6`)
+- **ci:** green the e2e and a11y jobs and bump the action majors (`bbfc422`)
+- anchor the db/ ignore rule so it stops hiding packages/db (`4fd2235`)
+
+### Documentation
+
+- record the release process and the CI decisions (`8dc5ccb`)
+
+
 ## [0.1.0] — 2026-07-31 — Foundation
 
 The monorepo and the rules it runs by: pnpm workspaces with a version catalog, Turbo,
@@ -25,3 +42,4 @@ three cannot drift apart. No product code yet.
 - first commit (`8891f66`)
 
 [0.1.0]: https://github.com/DD-UX/calator/releases/tag/v0.1.0
+[0.2.0]: https://github.com/DD-UX/calator/compare/v0.1.0...v0.2.0

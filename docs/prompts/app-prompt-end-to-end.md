@@ -30,6 +30,7 @@ A pause waiting for me is a failure mode of this run. Eliminate every known caus
 ## Step 0 — trust nothing, verify state (~10 min)
 
 Cheap reads only — `git log --oneline -10`, `git tag`, `git status`, read `docs/checklist.md`. Do NOT run `pnpm validate` here: nothing has changed yet, so it can only tell you what the last commit's gates already proved. The full ladder does not run in this session at all — see step 4. Confirm against `docs/checklist.md`:
+
 - config / schemas / db / sdk / ui done and tagged v0.1.0 + v0.2.0;
 - the Stop hook runs the FAST path only (`turbo run typecheck lint --filter='...[HEAD]'` + `prettier --check --cache` on changed files — NO unit tests, NO suites). If it still runs anything heavier, fix it now and commit `chore(harness): verify at boundaries, not per heartbeat`;
 - checklist has no stale lines (theming persistence = cookie approach, `features/` existence, any atomicity notes). True it up if reality moved.
@@ -37,6 +38,7 @@ Cheap reads only — `git log --oneline -10`, `git tag`, `git status`, read `doc
 ## Step 1 — the API actually works over HTTP
 
 The 10 route handlers exist but have never been hit. Don't build for this — start the dev server in the background (own port, logs to a file; production builds are for e2e only) and run a curl matrix; save it as `scripts/smoke-api.sh` so it's re-runnable:
+
 - happy path for every endpoint (stays list/detail/availability, reviews GET/POST, favorites, bookings, `/api/me`);
 - invalid input → **400 with flattened Zod issues**;
 - unknown id → **404**;
@@ -77,6 +79,7 @@ Playwright config from scratch: config **deletes** every `CALATOR_*` env var (de
 Do NOT run the full ladder here. No repo-wide `pnpm validate`, no full a11y sweep, no second e2e run, no production build check. The run ends with the app working and me testing it by hand — I will come back and explicitly ask for the final gate (validate + e2e + a11y + build, strip the remaining `--pass-with-no-tests`) after my manual pass, folding in whatever I find. Until I say so, that gate does not exist.
 
 The close:
+
 - README: setup (local = zero accounts, zero env — `file:` DB is the default; Turso/Vercel is an explicit remote act), scripts, architecture notes + request-flow diagram, observability section, deploy runbook, tradeoffs, **What I'd do next**, LLM-usage note, screenshots of both themes (law 3 applies).
 - `docs/checklist.md` trued completely; `docs/decisions.md` appended.
 - Refresh `handoff.md`.

@@ -867,3 +867,33 @@ tests), so the `chore(harness)` commit the prompt anticipated had nothing to do.
 stale was the checklist's _description_ of it, which still said "full gate" — the docs had
 drifted from a harness that had already been fixed, which is the same drift in the other
 direction and just as misleading.
+
+### Step 1: the smoke matrix found one real bug, and one bug in itself
+
+Ten route handlers had unit-tested helpers and had never been hit over HTTP. Eighty-six
+assertions later, exactly one was wrong in the app: `logRequestComplete` logged every
+completion at `info`, including 4xx and 5xx. That contradicts what both AGENTS.md and this
+checklist promised, and it matters operationally — `level` is the one field an operator can
+filter a stream on cheaply, so if every line is `info`, a 404 storm and a healthy hour look
+identical until you parse the `status` of each one. `levelForStatus` now maps 4xx→`warn`
+and 5xx→`error`. The 5xx case is deliberate belt-and-braces: `logRequestError` only fires
+for an unhandled _throw_, so a handler that deliberately RETURNS a 500 would otherwise
+complete at `info` and never surface.
+
+The other lesson was the harness's own. Five assertions failed with a 500 and a server-side
+`SyntaxError: Unexpected non-whitespace character after JSON`, which read exactly like five
+broken handlers. They were not: the script runs under `#!/usr/bin/env bash`, and macOS
+ships **bash 3.2.57**, which mis-parses `\"` inside `"$( … )"` — the quoting collapsed, the
+literal braces survived, and bash then _brace-expanded_ the JSON into separate words. curl
+received a fragment (`"stayId":"stay_alfama-tile-house"`) and the server answered it
+correctly. The repro that "proved" the app was broken passed, because the Bash tool's
+default shell is zsh, which handles the construct fine. JSON bodies are now built by a
+heredoc helper, which has no such interpretation, and the reason is a comment in the script
+so nobody reintroduces the inline form.
+
+Two smaller notes. The script derives its fixtures by reading them back out of the API
+instead of hardcoding seed values, and randomizes its booking window 200–400 days out, so a
+second run never 409s against the first run's leftovers — a smoke test that only passes on
+a freshly seeded database tests the seed, not the API. And `apps/web`'s `dev`/`start`
+scripts now honour `PORT` rather than hardcoding 3000, because both this run and the e2e
+production build need a port of their own.

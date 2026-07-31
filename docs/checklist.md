@@ -420,14 +420,26 @@ section wins. Its binding laws change **how** the work is verified, not what shi
 
 ### Step 1 — the API over HTTP
 
-- [ ] `scripts/smoke-api.sh` — re-runnable, dev server on its own port, logs to a file
-- [ ] Happy path for all ten endpoints
-- [ ] Invalid input → 400 with flattened Zod issues
-- [ ] Unknown id → 404
-- [ ] Genuine conflict → 409
-- [ ] Booking total recomputed server-side (a wrong total loses to the server's number)
-- [ ] `userId` in a request body ignored — identity comes from the cookie
-- [ ] Every handler logs through pino
+- [x] `scripts/smoke-api.sh` — 86 assertions, re-runnable, starts its own dev server on
+      `PORT` (default 3210) and tears it down again, logs to `tmp/dev-<port>.log`. Fixtures
+      are read back out of the API rather than hardcoded from the seed, and the booking
+      window is randomized 200–400 days out so a second run never 409s against the first
+      run's leftovers
+- [x] Happy path for all ten endpoints
+- [x] Invalid input → 400 with flattened Zod issues (`issues.fieldErrors` keyed by field)
+- [x] Unknown id → 404 on every by-id route
+- [x] Genuine conflict → 409 `code: conflict`; the adjacent window `[in, out)` still 201s
+- [x] Booking total recomputed server-side — a body claiming `totalCents: 1` comes back with
+      the server's arithmetic, re-derived independently in the script from nightly × nights
+      \+ cleaning + tax
+- [x] `userId` in a request body ignored — a booking sent as `usr_intruder` belongs to the
+      cookie's user
+- [x] Every handler logs through pino — `requestId`, `route`, `durationMs` on every line
+- [x] **Fixed while smoking:** `logRequestComplete` logged every status at `info`, so a 404
+      storm and a healthy hour were indistinguishable without parsing each line. Added
+      `levelForStatus` — 4xx warns, 5xx errors — with a colocated unit test
+- [x] `apps/web`'s `dev`/`start` scripts honour `PORT` instead of hardcoding 3000, so the
+      smoke run and the e2e production build can each own a port
 
 ### Step 2 — the pages
 

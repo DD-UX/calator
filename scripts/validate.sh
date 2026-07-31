@@ -4,7 +4,7 @@
 #
 #   ./scripts/validate.sh                      full repo gate  (= pnpm validate)
 #   ./scripts/validate.sh --scope packages/ui  same gate, one workspace
-#   ./scripts/validate.sh --hook               full gate as a Claude Code Stop hook
+#   ./scripts/validate.sh --hook               FAST path, as a Claude Code Stop hook
 #
 # Design notes worth knowing before you edit this file:
 #
@@ -19,6 +19,20 @@
 #  * `--hook` exits 2 rather than 1. Claude Code treats exit 2 as "block this turn
 #    and feed stderr back to the model"; any other non-zero is just a failed command
 #    the model is free to ignore.
+#
+#  * `--hook` is deliberately NOT the full gate. Verification earns its keep at
+#    boundaries — before a commit, at a track join, at the round's final gate —
+#    not once per assistant turn. A turn ends many times inside one unit of work,
+#    so a full gate on `Stop` re-proves the same green over and over and taxes
+#    every heartbeat for it. The hook therefore checks only what the turn could
+#    plausibly have broken:
+#      - Prettier over the files changed since HEAD (uncommitted work included),
+#      - typecheck + lint over the packages those files live in AND their
+#        dependents (`--filter=...[HEAD]` — a change in `schemas` must still be
+#        allowed to break `web`).
+#    Unit tests are NOT in the hook: they belong to commits and gates, where a
+#    red suite means something. `pnpm validate` and `--scope` are unchanged and
+#    remain the real gates.
 
 set -uo pipefail
 
@@ -52,7 +66,10 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h | --help)
-      sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      # Print the header block verbatim, stopping at the first non-comment line —
+      # a hardcoded line range silently truncates the help every time the header
+      # grows, which is exactly how help text starts lying.
+      awk 'NR > 1 { if (/^#/) { sub(/^# ?/, ""); print; next } exit }' "${BASH_SOURCE[0]}"
       exit 0
       ;;
     *)
@@ -134,24 +151,61 @@ run() {
 # running because it's slow protects nothing.
 # ---------------------------------------------------------------------------
 
-if [[ -n "$SCOPE" ]]; then
-  printf '%s▸ validate — scope: %s%s%s\n' "$C_BOLD" "$SCOPE" "$C_OFF" ""
-  PRETTIER_TARGET="$SCOPE"
-  TURBO_FILTER=("--filter=./$SCOPE")
+if [[ "$MODE" == "hook" ]]; then
+  # ---------------------------------------------------------------------------
+  # Fast path: only what this turn could have broken.
+  #
+  # `[HEAD]` (not `HEAD^1`) diffs the WORKING TREE against the last commit, so
+  # uncommitted edits — the only kind a turn produces — are what gets selected.
+  # The `...` prefix pulls in dependents, so editing `packages/schemas` still
+  # typechecks `apps/web` against it.
+  #
+  # Prettier gets an explicit file list rather than a directory: `--cache` makes
+  # a whole-repo check cheap on the second run, but the FIRST run in a session
+  # is not cheap, and a Stop hook must never be the slow thing in the loop.
+  # `--ignore-unknown` keeps binary/asset/lockfile changes from failing a run
+  # over a file Prettier was never going to format.
+  # ---------------------------------------------------------------------------
+  printf '%s▸ validate — hook (fast: changed files + affected packages)%s\n' "$C_BOLD" "$C_OFF"
+
+  CHANGED_FILES=()
+  while IFS= read -r file; do
+    [[ -n "$file" && -f "$file" ]] && CHANGED_FILES+=("$file")
+  done < <(
+    {
+      git diff --name-only HEAD
+      git ls-files --others --exclude-standard
+    } 2>/dev/null | sort -u
+  )
+
+  if [[ ${#CHANGED_FILES[@]} -eq 0 ]]; then
+    printf '%s  · nothing changed since HEAD%s\n' "$C_DIM" "$C_OFF"
+  else
+    run "format" pnpm exec prettier --check --cache --ignore-unknown "${CHANGED_FILES[@]}"
+  fi
+
+  run "typecheck" pnpm exec turbo run typecheck --filter='...[HEAD]' --output-logs=errors-only
+  run "lint" pnpm exec turbo run lint --filter='...[HEAD]' --output-logs=errors-only
 else
-  printf '%s▸ validate — full repo%s\n' "$C_BOLD" "$C_OFF"
-  PRETTIER_TARGET="."
-  TURBO_FILTER=()
+  if [[ -n "$SCOPE" ]]; then
+    printf '%s▸ validate — scope: %s%s\n' "$C_BOLD" "$SCOPE" "$C_OFF"
+    PRETTIER_TARGET="$SCOPE"
+    TURBO_FILTER=("--filter=./$SCOPE")
+  else
+    printf '%s▸ validate — full repo%s\n' "$C_BOLD" "$C_OFF"
+    PRETTIER_TARGET="."
+    TURBO_FILTER=()
+  fi
+
+  # `${arr[@]+"${arr[@]}"}` — the empty-array-safe expansion. macOS ships bash 3.2,
+  # where a bare `"${arr[@]}"` on an empty array trips `set -u`.
+  FILTER=("${TURBO_FILTER[@]+"${TURBO_FILTER[@]}"}")
+
+  run "format" pnpm exec prettier --check --cache "$PRETTIER_TARGET"
+  run "typecheck" pnpm exec turbo run typecheck "${FILTER[@]+"${FILTER[@]}"}"
+  run "lint" pnpm exec turbo run lint "${FILTER[@]+"${FILTER[@]}"}"
+  run "test" pnpm exec turbo run test "${FILTER[@]+"${FILTER[@]}"}"
 fi
-
-# `${arr[@]+"${arr[@]}"}` — the empty-array-safe expansion. macOS ships bash 3.2,
-# where a bare `"${arr[@]}"` on an empty array trips `set -u`.
-FILTER=("${TURBO_FILTER[@]+"${TURBO_FILTER[@]}"}")
-
-run "format" pnpm exec prettier --check --cache "$PRETTIER_TARGET"
-run "typecheck" pnpm exec turbo run typecheck "${FILTER[@]+"${FILTER[@]}"}"
-run "lint" pnpm exec turbo run lint "${FILTER[@]+"${FILTER[@]}"}"
-run "test" pnpm exec turbo run test "${FILTER[@]+"${FILTER[@]}"}"
 
 # ---------------------------------------------------------------------------
 # Report
@@ -166,7 +220,9 @@ fi
 {
   echo
   echo "──────────────────────────────────────────────────────────────"
-  if [[ -n "$SCOPE" ]]; then
+  if [[ "$MODE" == "hook" ]]; then
+    echo "validate FAILED (hook, changed packages): ${FAILED_STEPS[*]}"
+  elif [[ -n "$SCOPE" ]]; then
     echo "validate FAILED (scope: $SCOPE): ${FAILED_STEPS[*]}"
   else
     echo "validate FAILED: ${FAILED_STEPS[*]}"
@@ -181,7 +237,9 @@ fi
 
   echo
   echo "Fix these, then re-run:"
-  if [[ -n "$SCOPE" ]]; then
+  if [[ "$MODE" == "hook" ]]; then
+    echo "  ./scripts/validate.sh --hook </dev/null"
+  elif [[ -n "$SCOPE" ]]; then
     echo "  ./scripts/validate.sh --scope $SCOPE"
   else
     echo "  pnpm validate"

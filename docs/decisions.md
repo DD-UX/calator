@@ -475,3 +475,47 @@ must exist for the trigger to display the selected label at all. Gating the cont
 keeps mount timing and the animation is ENTER-ONLY. No exit is the right trade anyway:
 the panel closes because the user chose something, and the fastest way to confirm a choice
 is to get out of the way.
+
+## Harness — verification at boundaries, not per heartbeat
+
+### The `Stop` hook runs a fast path; the full gate belongs to commits and joins
+
+The hook used to run the whole gate — format, typecheck, lint, **and the unit suites** —
+on every turn. That is the wrong unit of time. A turn ends many times inside one unit of
+work (read a file, think, edit, answer), so the full gate spent most of its runs
+re-proving a green that nothing had invalidated, and charged the session for it every
+time. Worse, it trains the habit it was meant to prevent: a check that fires constantly
+stops carrying information.
+
+`--hook` now checks only what the turn could plausibly have broken:
+
+- Prettier over the files changed since HEAD — `git diff --name-only HEAD` plus untracked
+  files, so uncommitted work (the only kind a turn produces) is exactly what is covered.
+  `--ignore-unknown` keeps a lockfile or an image from failing a run over a file Prettier
+  was never going to format.
+- `turbo run typecheck lint --filter='...[HEAD]'` — the packages those files live in
+  **and their dependents**. The `...` prefix is the whole point: editing
+  `packages/schemas` must still be allowed to break `apps/web`. Verified by injecting a
+  type error into `schemas/src/money.ts` — turbo's scope came back
+  `db, schemas, sdk, e2e, web` and correctly excluded `ui`, which does not depend on it.
+
+**No unit tests in the hook.** They belong to the three moments where a red suite means
+something. `pnpm validate` and `--scope` are untouched and remain the real gates; only
+the per-turn tier moved. Measured: ~1.9s on a clean tree.
+
+`.claude/settings.json` did not change — the hook command is the same string, and the
+behaviour moved inside the script where it is documented next to the code.
+
+### The law: verify once, when it changes
+
+Written into AGENTS.md, superseding the older "validate proactively": a check that passed
+stays passed until a file it covers changes, and before running any check you must be
+able to name the change that invalidated the previous green. The full ladder runs at
+exactly three moments — before a COMMIT, at a track/wave JOIN, at the round's FINAL gate.
+The browser suites (`test:e2e`, `test:a11y`) run twice per track: once when the track
+believes it is done, once at the final gate; per-tweak verification is a filtered run of
+one component's stories or one spec file.
+
+The `--help` output now prints the header block by scanning to the first non-comment line
+instead of a hardcoded `sed` range — the old range had already been outgrown by this
+change, which is precisely how help text starts lying about the tool it documents.

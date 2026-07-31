@@ -47,8 +47,8 @@ it builds against the documented contract and flags the gap — it never reaches
 
 - **Be autonomous** for routine work (edits, install, build, test, lint); don't ask
   permission for safe commands. **Verify before declaring done** — run the relevant
-  check, fix, re-run, report real status. The validation hook enforces this, but don't
-  lean on it: validate proactively.
+  check, fix, re-run, report real status. "Relevant" is load-bearing: see the
+  verification law below, and never re-run a check nothing invalidated.
 - **Recoverable changes only.** No destructive git/fs commands without explicit ask.
 - **Commits:** conventional prefix, body explains _why_, atomic, dependency order. One
   logical change per commit — never lump parallel agents' work into a shared commit.
@@ -530,15 +530,37 @@ transcription here; a copied config is a config that drifts.
 unit tests, **collecting failures rather than stopping at the first**, so one run tells
 you everything wrong. Two flags:
 
-- `--hook` — reads the hook payload from stdin and exits `2` on failure (blocks the turn,
-  feeds stderr back). A `stop_hook_active` guard prevents loops.
-- `--scope <workspace-dir>` — the same gate narrowed to one workspace (turbo `--filter`
+- `--hook` — the **fast path**, not the full gate: Prettier over the files changed since
+  HEAD, plus typecheck and lint over the packages those files live in and their
+  dependents (`--filter='...[HEAD]'`). **No unit tests.** Reads the hook payload from
+  stdin and exits `2` on failure (blocks the turn, feeds stderr back); a
+  `stop_hook_active` guard prevents loops.
+- `--scope <workspace-dir>` — the full gate narrowed to one workspace (turbo `--filter`
   for typecheck/test, paths for Prettier/ESLint, caches on). This is what makes parallel
   work possible: `--scope packages/ui` stays green while `apps/web` is mid-build.
 
-**Hook layout, and why:** the repo-wide gate runs on the main agent's `Stop` hook only —
-the join point where the whole tree is supposed to compile. **There is deliberately no
-`SubagentStop` hook**: a stop hook cannot know which workspace a subagent owned, so it
+### The verification law — verify once, when it changes
+
+**A check that passed stays passed until a file it covers changes.** Re-running for
+reassurance is waste, not diligence. Before running ANY check, name the file change that
+invalidated the previous green — no answer, no run.
+
+The full ladder (repo-wide `pnpm validate`, then the suites per the testing tiers below)
+runs at exactly **three moments**:
+
+1. **before a COMMIT**,
+2. at a **track/wave JOIN**,
+3. at the round's **FINAL gate**.
+
+Between those moments: typecheck and lint of what you touched, plus the affected unit
+file when logic changed. Nothing else, ever. This law outranks any older wording
+elsewhere in this file.
+
+**Hook layout, and why:** the `Stop` hook runs the FAST path, because a turn ends many
+times inside one unit of work — a full gate there re-proves the same green on every
+heartbeat and taxes the whole session for it. The hook's job is to catch the turn that
+left the tree uncompilable, not to stand in for the commit gate. **There is deliberately
+no `SubagentStop` hook**: a stop hook cannot know which workspace a subagent owned, so it
 could only validate the whole repo — making parallel subagents fail each other's turns
 on half-written code they don't own. Scope comes from the caller instead: every subagent
 prompt ends with `./scripts/validate.sh --scope <its workspace>`, fixed until green.
@@ -551,11 +573,14 @@ rules gate every turn's end.
 
 **Testing tiers — where each suite runs (and where it does NOT):**
 
+- **Per turn (the `Stop` hook):** the fast path only — see the verification law.
 - **Per task/commit:** scoped validate + a visual pass of the changed screen (Playwright
   MCP; both viewports, both themes, `.jpg`). Running the full e2e or a11y SUITES per
-  task is a time sink and is not done; a targeted single-spec run
-  (`pnpm test:e2e -- specs/<one>.spec.ts`) is fine when a change is risky.
-- **Join points (main-agent Stop / wave boundaries):** repo-wide `pnpm validate`.
+  task is a time sink and is not done; a targeted run of ONE component's stories or ONE
+  spec file (`pnpm test:e2e -- specs/<one>.spec.ts`) is the tool for a risky change.
+  The full browser suites run **exactly twice per track**: once when the track believes
+  it is done, once at the round's final gate.
+- **Join points (wave boundaries):** repo-wide `pnpm validate`.
 - **Final gate (end of a phase group, before any release/report):** full
   `pnpm test:e2e` (both browser projects, fresh-seeded local DB) + `pnpm test:a11y`.
   One green run at the end proves what per-task runs would prove many times over.

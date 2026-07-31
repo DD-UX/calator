@@ -313,6 +313,9 @@ importers:
       '@calator/config':
         specifier: workspace:*
         version: link:../config
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.62.1
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18

@@ -360,3 +360,40 @@ Keep a Changelog names six sections and none of them is "chore". Dropping the ty
 does not name would have made the first release an empty heading — the foundation is a
 `chore:`. The type map is therefore total, with `Internal` carrying the plumbing and
 `Documentation` the prose, so no commit silently vanishes from the record.
+
+---
+
+## Phase 2 — the two tracks (plan, written before implementation)
+
+The dependency graph says `sdk` and `ui` share no edge, so they are built in parallel by
+two subagents with one workspace each, and they reconcile in `apps/web`. This section is
+the plan I checked against AGENTS.md before starting; the entries after it record what
+actually happened.
+
+**Track A — `packages/sdk`.** A typed client over `/api`, relative base so it works on
+localhost and on Vercel without configuration. One `request()` core does the `safeParse`,
+and every endpoint function is a thin call over it — the parse cannot be forgotten because
+there is only one place it lives. Failures throw `ApiError` carrying status, the
+`API_ERROR_CODE` value and Zod's flattened issues, so a form can put field errors next to
+fields without knowing what Zod is. A response that does not match its schema is also an
+`ApiError`, not a silent `any`: the SDK's job is to make the wire trustworthy, and a
+contract mismatch is exactly the failure it exists to catch. No React.
+
+**Track B — `packages/ui`.** Order matters here and is not negotiable:
+
+1. `theme.css` first — nothing can consume a token that does not exist.
+2. The motion vocabulary, `useDelayedFlag` and the shared disabled treatment second, so
+   the first primitive is built against them rather than retrofitted onto them.
+3. Primitives third, each restyled to tokens and made Motion-compliant as it is vendored.
+4. Storybook last, because it documents what exists.
+
+**`@calator/ui/theme.css` is the Tailwind preset.** The kickoff asks for a Tailwind preset
+in `packages/config`, which was the right shape for Tailwind v3's JS config. v4 is
+CSS-first: `@theme` lives in CSS and there is no config object to share. Splitting the
+tokens across a JS preset and a CSS sheet would create two homes for one truth. So the
+sheet is the preset, `packages/config` keeps tsconfig/eslint/prettier, and consumers do
+`@import '@calator/ui/theme.css'`.
+
+**Alternative rejected.** A `packages/config/tailwind.js` exporting the palette for v4's
+`@config` escape hatch. It works, but it exists only to satisfy the letter of a
+requirement written for the previous major.

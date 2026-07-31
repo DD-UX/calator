@@ -1271,3 +1271,78 @@ The through-line, again and more bluntly than last time: **every one of these pa
 `validate.sh`, and two of them passed tests written specifically about the code that was
 broken.** A suite that never leaves UTC and never renders below 1024px cannot see a product
 that fails in Montevideo on a phone.
+
+---
+
+## Step 3, the specs: two bugs the unit tests were built not to see
+
+Six specs, twelve passing across desktop and Pixel 7, 18.2 seconds. The run mattered less
+than what the first green cost to get to, because the suite failed twice on real defects
+before it passed on its own merits.
+
+**`/stays` rewrote the address bar and left the grid alone.** Filtering, sorting and paging
+all pushed to the URL correctly — and nothing re-fetched. The effect keyed on a value that
+was stable across query changes, so the app looked like it had ignored you while the URL
+insisted it had not. Every unit test around this passed, and would have passed with the
+fetch deleted entirely: they mock `useAsyncResource`, which is the thing that was broken.
+
+**Every list server-rendered its empty state.** `useAsyncResource` derived `isFirstLoad`
+from the status alone, so on the very first render — `idle`, nothing requested yet — it
+reported "loaded, zero results". The list drew "No stays found" and then replaced it with
+24 stays. The fix is to derive from both axes, status _and_ whether data has ever arrived:
+
+```ts
+isFirstLoad: (status === ASYNC_STATUS.idle || status === ASYNC_STATUS.loading) && data === null,
+isRefreshing: status === ASYNC_STATUS.loading && data !== null,
+```
+
+Both fixes shipped with regression tests in the same commit. The shared lesson is narrow
+and worth stating exactly: **a unit test that mocks a hook cannot test that hook's
+contract**, and both of these bugs lived precisely in the seam a mock draws over. The
+browser was not a better tester because it was more thorough. It was a better tester
+because it was the only participant not holding the same wrong assumption.
+
+**Behavioural selectors, no `data-testid`.** The specs address the product by role, name and
+visible text, which makes them readable as a description of the app and makes them break
+when the app stops making sense to a person — which is the only kind of breakage worth
+being woken up for.
+
+---
+
+## Step 4 — the close, and a checklist that lied to me
+
+**Screenshots.** Playwright MCP was unreachable ("Not connected"), so the frames were shot
+by a throwaway Playwright script written into `apps/e2e` — pnpm's strict `node_modules`
+means a script importing `@playwright/test` has to live in a workspace that depends on it,
+not in `tmp/`. Deleted after. `deviceScaleFactor: 1` and `scale: 'css'` at 1440×900 and
+Pixel 7 put every frame inside law 3 with no downscaling step at all.
+
+Then the frames named `welcome-*.jpg` turned out to be `/stays`. The script set the
+`calator_user` cookie for every shot, and `/` redirects past the gate the moment a session
+exists — so the file was the right size, the right theme, the right format, and the wrong
+page. Nothing but opening the image would have caught it. Re-shot with only the theme
+cookie.
+
+**Two "What I'd do next" items were written, verified, and deleted.** The draft claimed
+that favourites wait for the round trip and that the "Guests say" summaries were unwired.
+Both were false. `Favorites.context.tsx` snapshots state, writes optimistically, awaits the
+request and rolls back with a toast on failure; `StayDetailsMain` renders the summary
+prose, the highlights and the vibe tags. I had drafted them from `docs/checklist.md`, whose
+Tier B line still read "UI pending" months of work after both shipped.
+
+That is worth more than the correction. This session opened by not trusting a subagent's
+test counts and verifying them directly, and then trusted a stale line in my own notes
+without doing the same. **The checklist is a record of intent, and the source is the record
+of fact**; when they disagree the source wins, and it is precisely when the checklist
+agrees with what you already believe that you are least likely to check. A README that
+under-claims shipped work is not a harmless error — it invites a reviewer to go looking for
+an absence and find a contradiction instead.
+
+The checklist is now trued end to end. The only unchecked boxes left in the file are the
+two that require the user to push.
+
+**No full validation ladder at the close.** The end-to-end prompt's law 1 forbids it and
+section 4 of the checklist wins where the sections disagree. Everything it would re-run
+already ran green at the moment it was relevant: `validate` before each commit, the browser
+suite at 12/12 when it first passed, a11y after the token fix, the production build to
+serve the e2e run. Re-proving a green that nothing has invalidated is ceremony.

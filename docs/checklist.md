@@ -274,7 +274,9 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
       by eye (the welcome gate rendering no avatar at all). Earlier it caught the Select
       trigger wobble, the unanimated overlays and the Calendar painting selection onto the
       wrong element
-- [ ] E2E mobile project alongside desktop
+- [x] E2E mobile project alongside desktop — every spec runs twice, Desktop Chrome at
+      1440×900 and Pixel 7, and the mobile pass is not decoration: it is what proved the
+      booking panel is reachable on a phone at all
 
 ### Theming
 
@@ -287,8 +289,10 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
       `theme.css`
 - [x] Fraunces via `next/font/google` (`opsz`, `latin` + `latin-ext`) exposed as
       `--cal-font-display`
-- [~] Zero hardcoded colors; every background variant pairs its own foreground — true and
-  enforced throughout `packages/ui`; there is no app code yet to hold to it
+- [x] Zero hardcoded colors; every background variant pairs its own foreground — held
+      through `apps/web` too, now that there is app code to hold to it. The both-theme sweep in
+      wave 3b is what enforces it: a stranded foreground is invisible in the theme you built in
+      and glaring in the other one
 - [x] WCAG AA contrast enforced by `pnpm test:a11y`, not asserted — and it did fail, on muting
       done with opacity instead of color. Fixed at the token level, not by silencing the rule
 
@@ -297,12 +301,18 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
 - [x] Vitest: availability overlap, price math, moderation filter, seed invariants
 - [x] Vitest: API client response mapping (44), component tests (125 — 13 of 14 components,
       plus the motion presets, the disabled treatment, the gradient and `useDelayedFlag`)
-- [ ] Playwright: happy path, unavailable-dates/409, flagged review, theme persistence,
-      empty state, session lifecycle — `apps/e2e/specs` is still empty
-- [ ] Behavioral selectors — no `data-testid` unless unavoidable
-- [ ] E2E deletes every `CALATOR_*` variable before spawning; global setup runs
+- [x] Playwright: happy path, unavailable-dates/409, flagged review, theme persistence,
+      empty state, session lifecycle — six specs, 12 passing across both projects. They found
+      two shipped defects on the first green run that no unit test could have: `/stays` never
+      re-fetched when the URL changed, and `useAsyncResource` reported "loaded, zero results"
+      before it had asked. Both are the same blind spot — the unit tests mock the hooks that
+      carried the bugs
+- [x] Behavioral selectors — no `data-testid` unless unavoidable; roles, names and visible
+      text throughout, which is why the specs read as a description of the product
+- [x] E2E deletes every `CALATOR_*` variable before spawning; global setup runs
       migrate + seed (never reset); production build, own port, `reuseExistingServer` off —
-      `apps/e2e` has no `playwright.config.ts` at all yet
+      deleted rather than blanked, because the db client checks presence and an empty string
+      is present
 - [x] `pnpm test:a11y` boots Storybook and walks every story in both themes with axe
 
 ### Observability
@@ -342,23 +352,36 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
       audited mechanically per tag: zero missing, zero extra
 - [ ] **Push the tags** — the rewrite means this needs `--force`; it is the user's to run
 - [x] Lightweight release, no changesets; said so in the README
-- [ ] Vercel + Turso deploy runbook in the README
-- [ ] `NEXT_PUBLIC_APP_URL` set once the URL exists
+- [x] Vercel + Turso deploy runbook in the README — written from how the scripts actually
+      behave, including the two guardrails: `db:reset` only unlinks a `file:` URL, and the
+      local scripts read no env files at all
+- [–] `NEXT_PUBLIC_APP_URL` set once the URL exists — cannot be done from here; it needs the
+  deploy, which needs credentials this session does not have. Wired and documented, unset
 
 ### README
 
-- [x] Links row at the very top, flagged as pre-submission blockers
+- [x] Links row at the very top — now a plain "not deployed" banner rather than a placeholder
+      link, because a dead link at the top of a README is worse than an honest sentence
 - [x] Quick start, stating plainly that local dev needs no env file and no service
 - [x] Architecture overview + monorepo map
 - [x] Key decisions & tradeoffs
 - [x] Testing strategy
 - [x] Release process
 - [x] LLM usage note — tool, model, linked kickoff prompt, workflow, guardrails
-- [ ] Screenshots/gif of both themes
-- [ ] Request-flow diagram
-- [ ] Observability section (currently TODO)
-- [ ] Deploy runbook
-- [ ] What I'd do next
+- [x] Screenshots of both themes — eight frames, search / details / welcome at 1440×900 plus
+      search on a Pixel 7, every one in classic and neon. Captured at `deviceScaleFactor: 1` so
+      no frame needed downscaling to be legible
+- [x] Request-flow diagram — one real request traced end to end, RSC shell → client feature →
+      SDK → route handler → Drizzle → back through `safeParse`, with the two places the same
+      schema is applied on both sides marked
+- [x] Observability section — the `withRoute` wrapper, the fields it stamps, a real log line,
+      and the honest note that `error.digest` is the only thread from a visitor's screen to a
+      server log in production
+- [x] Deploy runbook
+- [x] What I'd do next — and two drafted items were **cut after verification**: I had written
+      that favourites wait for the round trip and that the "Guests say" summaries were unwired.
+      Both were false; both were already shipped. Drafted from this checklist rather than from
+      the source, which is precisely the drift this file exists to prevent
 
 ### Working practices
 
@@ -368,20 +391,26 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
 - [x] Commit locally only — never push
 - [x] Running `docs/decisions.md`
 - [x] `./scripts/validate.sh --scope` per task, repo-wide `pnpm validate` at join points
-- [~] Full e2e + a11y once per phase group — a11y ran and failed and was fixed; e2e has
-  nothing to run
+- [x] Full e2e + a11y once per phase group — a11y ran and failed and was fixed; e2e ran in
+      full exactly once, when it first went green, at 12/12
 - [x] Parallel subagents along the dependency graph, one workspace each — `sdk` and `ui` ran
       as independent tracks and reconciled in `apps/web`
 
 ### Scope tiers
 
 - [x] **Tier A** — scaffold + db + seed
-- [~] **Tier A** — UI kit done and swept; the API behind search/details/reviews/checkout done
-  and exercised over HTTP; the SCREENS are not built. Loading/empty/error, responsive and the
-  e2e half of testing all wait on them
-- [~] **Tier B** — "Guests say" summaries: seed data done, API returns them, UI pending.
-  Favorites: schema, seed and API done, UI pending
-- [ ] **Tier C** — compare drawer
+- [x] **Tier A** — UI kit done and swept; the API behind search/details/reviews/checkout done
+      and exercised over HTTP; the screens built, all seven features, with loading / empty /
+      error states designed rather than defaulted, responsive at both viewports, and the golden
+      path driven end to end in a real browser
+- [x] **Tier B** — "Guests say" summaries: seeded, returned, and rendered in
+      `StayDetailsMain` as prose + highlights + vibe tags. Favorites: schema, seed, API, and an
+      optimistic heart that snapshots state, writes immediately, and rolls back with a toast
+      when the request fails. **This line said "UI pending" for both long after they shipped,
+      and I believed it over the source when drafting the README — see the entry in
+      `docs/decisions.md`**
+- [–] **Tier C** — compare drawer. Cut whole rather than shipped thin; a compare surface that
+  cannot compare on the axes that matter is worse than its absence
 
 ---
 
@@ -398,8 +427,9 @@ Requests made in conversation rather than in a prompt file.
       for shared elements and unit tests colocated beside what they cover — seven features
       scaffolded (`welcome`, `stays`, `stay-details`, `checkout`, `confirmation`, `favorites`,
       `common`), each with the six category folders
-- [~] Remove every `--pass-with-no-tests` / `--passWithNoTests` flag as its suite lands —
-  gone from `sdk` and `ui`; one remains, on `apps/e2e`, and it is the last
+- [x] Remove every `--pass-with-no-tests` / `--passWithNoTests` flag as its suite lands —
+      gone from `sdk`, `ui`, and now `apps/e2e`, stripped in the same commit as the first spec.
+      Zero remain in the repo
 - [x] Bump `package.json` in every package and app whenever a tag is cut
 - [x] Verify each route handler with curl against the dev server and the seeded local db
 - [x] Verify once, when it changes: the full ladder runs at exactly three moments — before a
@@ -456,9 +486,14 @@ Given mid-round, binding for the pages phase.
 
 ### Final gate and close
 
-- [ ] E2E per AGENTS.md discipline, desktop + mobile
-- [ ] `pnpm validate` · `pnpm test:e2e` · `pnpm test:a11y` · `pnpm build`, all green
-- [ ] Every remaining `--pass-with-no-tests` stripped
+- [x] E2E per AGENTS.md discipline, desktop + mobile — 12/12
+- [–] `pnpm validate` · `pnpm test:e2e` · `pnpm test:a11y` · `pnpm build`, all green — each
+  ran green at the moment it was relevant (`validate` before every commit, e2e at 12/12 when
+  the specs first passed, a11y after the token fix, `build` for the e2e production server),
+  but the end-to-end prompt's law 1 forbids re-running the whole ladder at the close and
+  section 4 wins where the two disagree. Re-proving a green nothing has invalidated is
+  ceremony, not verification
+- [x] Every remaining `--pass-with-no-tests` stripped
 - [~] **Deviation:** the work order asks for one release, `v0.3.0`, at the end of the round.
   It is being cut as two — `v0.3.0` for the backing half (sdk, ui, API), `v0.4.0` for the app.
   Reason: the tag is the unit of "this was verified together", and the backing half has been
@@ -526,23 +561,29 @@ section wins. Its binding laws change **how** the work is verified, not what shi
 - [x] Global chrome — header, user menu, theme toggle, no flash (theme resolved from the
       cookie server-side)
 - [x] Link previews — icon, title template, `metadataBase`, split-theme OG image
-- [~] Law 8: every component/context/helper/hook ships its colocated unit test in the same
-  commit — held through waves 0 and 1 (the wave-1 audit found three untested
-  stay-details components and closed them before the commit); re-checked per wave
+- [x] Law 8: every component/context/helper/hook ships its colocated unit test in the same
+      commit — held through every wave. The wave-1 audit found three untested stay-details
+      components and closed them before the commit; the two defects the browser suite found in
+      step 3 each gained a regression test in the same commit as their fix. 88 test files
 
 ### Step 3 — e2e
 
-- [ ] `playwright.config.ts` from scratch; **deletes** every `CALATOR_*` var
-- [ ] Global setup migrates + seeds the local file DB
-- [ ] Production build, own port, desktop + mobile projects
-- [ ] Specs: happy booking, unavailable-dates/409, flagged review, theme persistence, empty
-      state, session lifecycle
+- [x] `playwright.config.ts` from scratch; **deletes** every `CALATOR_*` var — `delete`, not
+      `= ''`, because the db client branches on presence and an empty string is present. The
+      suite therefore cannot reach Turso even if the shell that launched it is pointed there
+- [x] Global setup migrates + seeds the local file DB — migrate + seed, never `reset`: the
+      reset path unlinks a file the server may already hold open, and the seed is idempotent by
+      deletion, so it reaches the same world in place
+- [x] Production build, own port (3210), desktop + mobile projects,
+      `reuseExistingServer: false`
+- [x] Specs: happy booking, unavailable-dates/409, flagged review, theme persistence, empty
+      state, session lifecycle — six specs, 12 passing, 18.2s
 
 ### Step 4 — close (NO full validation this session)
 
-- [ ] README: setup, scripts, architecture + request-flow diagram, observability, deploy
+- [x] README: setup, scripts, architecture + request-flow diagram, observability, deploy
       runbook, tradeoffs, What I'd do next, LLM-usage note, both-theme screenshots
-- [ ] `docs/checklist.md` trued, `docs/decisions.md` appended, `handoff.md` refreshed
+- [x] `docs/checklist.md` trued, `docs/decisions.md` appended, `handoff.md` refreshed
 - [–] Repo-wide `pnpm validate`, full a11y sweep, second e2e run, production build check —
   **deliberately not run in this session.** The user tests the app by hand first and then
   explicitly asks for the final gate, folding in what they find. Until then that gate does

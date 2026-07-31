@@ -734,3 +734,79 @@ Worth naming plainly, because it is the interesting part: the timeout was ALWAYS
 small. It did not regress. The axe collision was loud enough to mask a second defect
 sitting underneath it, and fixing the loud one is what let the quiet one be seen. Two
 bugs, one symptom, and only the second one was ever about time.
+
+# Phase 4 — the pages
+
+## The shell, and the token import that was never wired
+
+`apps/web/src/app/globals.css` still carried the line "theme tokens ... imported here once
+the kit lands in Phase 2". The kit landed in Phase 2. Nothing imported it. Every
+`--cal-*` reference in the app has been resolving to nothing this whole time, which was
+invisible because the only page was a placeholder whose one styled property came from
+`next/font` rather than the token sheet. The first commit of this phase imports
+`@calator/ui/theme.css`, and drops the app's own `@import 'tailwindcss'` — the token
+sheet already opens with it, and importing Tailwind twice is how you get two copies of
+preflight.
+
+This is the second stale-comment defect in two phases (the first was a CI comment
+claiming a cause it did not have). Both were written as promises about the future and
+then left behind by the future arriving. Comments that describe intent age badly; the
+ones that describe a constraint do not.
+
+## Theme lives in localStorage and is applied before paint
+
+`ThemeToggle` is deliberately presentational — it takes `theme` and `onThemeChange` and
+touches neither `document` nor storage — so the app owns persistence. That ownership
+lands in `features/common/context/Theme.context.tsx`: state, the write to
+`document.documentElement.dataset.theme`, and the write to `localStorage`.
+
+The choice between a cookie and `localStorage` is decided by who needs to read it. The
+server renders no themed markup — `data-theme` sits on `<html>` and every token resolves
+from it in CSS — so the server never needs the value, which removes the only real
+argument for a cookie. What matters instead is that the value is applied BEFORE first
+paint, or the classic palette flashes in front of a neon user on every navigation. So a
+small inline script runs in `<head>`, reads storage, and sets the attribute
+synchronously. It is the one place in this app where a blocking inline script is the
+correct tool: any React-side application, even in a layout effect, happens after the
+browser has already painted.
+
+`suppressHydrationWarning` is already on `<html>` in the root layout, which is what makes
+this legal — the script mutates the attribute React is about to reconcile.
+
+## Fetching is imperative, with exactly one sanctioned effect per screen
+
+AGENTS.md forbids `useEffect` as an orchestrator and allows it for a screen's single
+initial-load trigger. Applied concretely: each feature owns a context provider that holds
+the screen's data, its `status`, and its error; the provider exposes named imperative
+functions (`loadStays`, `applyFilters`, `submitBooking`) that fetch, await, and set state
+in one readable flow; and exactly one effect calls the initial loader on mount. Nothing
+watches state in order to fetch more state.
+
+The corollary is that `page.tsx` files import and compose only. Every page is a provider
+plus a component, and the provider is where the orchestration lives.
+
+## Loading states are designed per surface, not per fetch
+
+Three tools, each with one job, so the choice is never a judgement call:
+
+- **First load** — structural-twin skeletons, same grid and dimensions as the content, so
+  nothing shifts when data arrives. Never gated on `useDelayedFlag`: a skeleton exists to
+  hold space, and delaying it re-introduces the shift it prevents.
+- **Mutations** — the control disables and shows a spinner through `useDelayedFlag`, so
+  fast work shows nothing and slow work never strobes.
+- **Refreshes over existing content** — the content stays, dimmed, with inline pending;
+  replacing a rendered list with skeletons on a filter change is a worse experience than
+  the wait it describes.
+
+## The applied/draft split for search state
+
+Only APPLIED filter state reaches the URL. The filter sheet holds draft edits locally and
+publishes them on Apply, which is the difference between a shareable link and a URL that
+rewrites itself on every keystroke and poisons the back button. The URL is parsed through
+`StaysQuerySchema` — the same schema the endpoint parses — so a hand-edited query string
+is validated rather than trusted, and the page has a defined behaviour for garbage input
+instead of an exception.
+
+Applied dates travel: the stay cards carry `checkIn`/`checkOut`/`guests` into the details
+link, the booking panel prefills from them, and checkout receives them onward. A user who
+searched for specific dates should never be asked for them twice.

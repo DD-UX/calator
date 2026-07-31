@@ -701,3 +701,36 @@ packages from `/usr/lib`. It was not: the browser launched fine and the tests ra
 `ubuntu-latest` already ships most of those libraries. The step was added anyway, since
 "the runner image happens to include it" is not a dependency policy, but the CI job was
 never the failure. Reading the actual log would have been faster than reasoning about it.
+
+## The a11y sweep is budgeted by story count, not by Playwright's default
+
+Fixing the axe lock uncovered the failure it had been hiding. With the addon no longer
+racing the sweep, CI failed again — this time `Test timeout of 30000ms exceeded` — and
+the cause was arithmetic rather than concurrency. Playwright's default timeout is 30
+seconds PER TEST, a number shaped for a test that performs one interaction. Each test
+here navigates, settles and axe-scans the entire catalogue: 107 stories at ~0.25s each,
+26.6s of work. Locally the suite reported 29.7s against a 30s limit. That was not a pass
+with margin; it was a coin flip that kept landing the same way on a fast laptop and
+landed the other way on a shared runner.
+
+Raising the number to a bigger fixed number would only move the cliff further out and
+leave the next person to discover it, because the cost of this suite is not a constant —
+it grows every time a component ships a story. So the sweep sizes its own budget once it
+has read the index: `stories.length * AXE_BUDGET_MS_PER_STORY`, with the allowance set
+to 2s, roughly eight times the measured rate. Growth in the design system now buys
+proportional time instead of eating the margin, while a story that genuinely hangs still
+fails in minutes rather than sitting until the job's 15-minute cap kills it. The config
+deliberately sets no `timeout`: it cannot know how many stories exist, and a number
+written in a file that cannot see the input is a guess.
+
+The budget was verified by shrinking it rather than by trusting it. With the constant
+temporarily at 50ms, the run failed with `Test timeout of 5350ms exceeded` — exactly
+107 x 50 — which proves both that `test.setTimeout` is in force and that the catalogue
+size feeding it is real. This is the same lesson as the axe guard one section above,
+arriving a second time in one afternoon: a check that has never been seen to fail has
+not been shown to work.
+
+Worth naming plainly, because it is the interesting part: the timeout was ALWAYS too
+small. It did not regress. The axe collision was loud enough to mask a second defect
+sitting underneath it, and fixing the loud one is what let the quiet one be seen. Two
+bugs, one symptom, and only the second one was ever about time.

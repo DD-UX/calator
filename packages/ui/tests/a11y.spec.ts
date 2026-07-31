@@ -42,6 +42,24 @@ const THEMES = ['classic', 'neon'] as const;
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 /**
+ * Wall-clock allowance per story, used to size the whole sweep's timeout below.
+ *
+ * Playwright's default is 30 seconds PER TEST, which is a unit-test-shaped number: it
+ * assumes a test is one interaction. Each test here navigates, settles and axe-scans
+ * every story in the catalogue, so its cost grows with the design system. Measured here:
+ * 107 stories in 26.6s, about 0.25s each — which is how the suite came to report 29.7s
+ * against a 30s limit. That was never a pass with margin; it was a coin flip landing the
+ * same way each time, and a CI runner with less CPU landed it the other way.
+ *
+ * A fixed larger number would only move the cliff. Budgeting per story means adding
+ * components can never quietly walk the suite back into a timeout: the allowance grows
+ * with the work. 2s is about eight times the observed rate, which is headroom for a slow
+ * shared runner while still being low enough that a genuine hang (a story that never
+ * settles) fails in minutes instead of sitting until the job is killed.
+ */
+const AXE_BUDGET_MS_PER_STORY = 2_000;
+
+/**
  * Wait until the story is on screen AND has stopped moving, because accessibility is a
  * property of the resting state and axe reads whatever frame it is handed.
  *
@@ -105,6 +123,11 @@ for (const theme of THEMES) {
       stories.length,
       'Storybook reported no stories — the sweep would pass vacuously',
     ).toBeGreaterThan(0);
+
+    // Sized now that the catalogue is known, rather than guessed in the config — which
+    // cannot see how many stories there are. Everything before this line is one HTTP GET
+    // against a server Playwright has already waited for, so the default 30s covers it.
+    test.setTimeout(stories.length * AXE_BUDGET_MS_PER_STORY);
 
     // Violations are COLLECTED, not thrown on. Failing at the first bad story turns one
     // run into as many runs as there are problems; the repo's gate philosophy is that a

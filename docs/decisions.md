@@ -650,3 +650,87 @@ Two things were deliberately NOT ticked while updating it, because both are real
 rather than bookkeeping: `FlexItem` has stories but no test file, and `apps/e2e` has no
 `playwright.config.ts` at all — only an empty `specs/` directory and the last surviving
 `--pass-with-no-tests`.
+
+## Two axe instances share one lock, so the addon stops running itself
+
+`v0.3.0` went red in CI on two independent counts, and both were worth more than the patch
+that fixed them.
+
+**`a11y`.** Every story in both themes failed with
+`Axe is already running. Use await axe.run()…`, thrown from a stack rooted in Storybook's
+own bundled `axe-core`. `@storybook/addon-a11y` analyses each story automatically as it
+renders, inside the very iframe `pnpm test:a11y` drives. axe-core keeps a single global
+"currently running" flag, and both consumers resolve to the identical build — the addon's
+4.12.1, and `@axe-core/playwright@4.12.1`, which reuses `window.axe` when it finds one
+rather than injecting its own. One lock, two callers, and the second one throws.
+
+This is why it read as "passes locally, fails in CI": it is a race, not a fault. A fast
+machine finished the addon's pass during the sweep's settle wait. The CI runner did not.
+The fix is `initialGlobals.a11y.manual = true` — the addon panel still analyses on demand,
+which is the half that helps while authoring, and the sweep now owns the only axe on the
+page. Verified by observation rather than by reasoning: `window.axe` is defined in a bare
+story iframe before the change and undefined after it.
+
+The setting lives in `.storybook/preview.tsx`, which the spec does not own, so the spec now
+asserts it. The first guard written for this checked that `window.axe` was absent and was
+quietly useless — the addon loads axe asynchronously, so the check usually ran too early,
+lost the same race the bug needs, and passed on a configuration that was broken. It was
+caught by putting `manual: false` back and watching the guard stay green. The guard now
+reads the resolved Storybook global, which is settled synchronously with the story store.
+
+It also may not be passed through the URL, which was the tidier-looking option: globals in
+a query string arrive as strings, so `?globals=a11y.manual:true` yields `"true"`, the
+addon's check is strict, and the sweep would have re-enabled the very thing it disabled.
+
+**`verify`.** `format:check` failed on `CHANGELOG.md` — a double blank line emitted by
+`updateChangelog()`, which counted newlines by hand across four concatenated pieces. It
+shipped inside the release commit itself, and a release commit is the one commit that
+cannot be amended, because the tag already points at it. Two changes rather than one: the
+joint now trims each part and re-joins deterministically, and `release.mjs` runs Prettier
+over what it generated before staging it. The generator being careful is not a guarantee;
+Prettier being the authority on layout is, and that is the rule everywhere else in the repo.
+
+`v0.3.0` is left exactly as it was cut. Deleting and re-pointing a published tag to hide a
+whitespace bug would trade an honest, verifiable history for a tidy one, and the fix is
+worth more as a visible `v0.3.1` than as a silent rewrite.
+
+**One thing was diagnosed wrongly first and is recorded because the wrong answer was
+plausible.** The `a11y` job was missing the cache-hit branch that installs Chromium's system
+libraries, and that looked like the cause — cached browser binaries do not carry apt
+packages from `/usr/lib`. It was not: the browser launched fine and the tests ran.
+`ubuntu-latest` already ships most of those libraries. The step was added anyway, since
+"the runner image happens to include it" is not a dependency policy, but the CI job was
+never the failure. Reading the actual log would have been faster than reasoning about it.
+
+## The a11y sweep is budgeted by story count, not by Playwright's default
+
+Fixing the axe lock uncovered the failure it had been hiding. With the addon no longer
+racing the sweep, CI failed again — this time `Test timeout of 30000ms exceeded` — and
+the cause was arithmetic rather than concurrency. Playwright's default timeout is 30
+seconds PER TEST, a number shaped for a test that performs one interaction. Each test
+here navigates, settles and axe-scans the entire catalogue: 107 stories at ~0.25s each,
+26.6s of work. Locally the suite reported 29.7s against a 30s limit. That was not a pass
+with margin; it was a coin flip that kept landing the same way on a fast laptop and
+landed the other way on a shared runner.
+
+Raising the number to a bigger fixed number would only move the cliff further out and
+leave the next person to discover it, because the cost of this suite is not a constant —
+it grows every time a component ships a story. So the sweep sizes its own budget once it
+has read the index: `stories.length * AXE_BUDGET_MS_PER_STORY`, with the allowance set
+to 2s, roughly eight times the measured rate. Growth in the design system now buys
+proportional time instead of eating the margin, while a story that genuinely hangs still
+fails in minutes rather than sitting until the job's 15-minute cap kills it. The config
+deliberately sets no `timeout`: it cannot know how many stories exist, and a number
+written in a file that cannot see the input is a guess.
+
+The budget was verified by shrinking it rather than by trusting it. With the constant
+temporarily at 50ms, the run failed with `Test timeout of 5350ms exceeded` — exactly
+107 x 50 — which proves both that `test.setTimeout` is in force and that the catalogue
+size feeding it is real. This is the same lesson as the axe guard one section above,
+arriving a second time in one afternoon: a check that has never been seen to fail has
+not been shown to work.
+
+Worth naming plainly, because it is the interesting part: the timeout was ALWAYS too
+small. It did not regress. The axe collision was loud enough to mask a second defect
+sitting underneath it, and fixing the loud one is what let the quiet one be seen. Two
+bugs, one symptom, and only the second one was ever about time.

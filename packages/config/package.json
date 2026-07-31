@@ -1,6 +1,6 @@
 {
   "name": "@calator/config",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "description": "Shared tsconfig bases, ESLint flat configs and Prettier config.",

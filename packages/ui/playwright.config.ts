@@ -10,6 +10,10 @@ export default defineConfig({
   retries: 0,
   workers: process.env.CI ? 1 : undefined,
   reporter: 'list',
+  // No `timeout` here on purpose. Each test in this suite costs a multiple of the number
+  // of stories, which a config file cannot know, so the sweep sizes its own budget once
+  // it has read the index (see `AXE_BUDGET_MS_PER_STORY` in `tests/a11y.spec.ts`). The
+  // default stays in force for anything shorter that lands here later.
   use: {
     baseURL: 'http://127.0.0.1:6006',
     trace: 'on-first-retry',

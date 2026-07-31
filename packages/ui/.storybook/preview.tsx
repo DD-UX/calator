@@ -34,7 +34,30 @@ function ThemeDecorator(Story: StoryFn, context: StoryContext) {
 
 const preview: Preview = {
   decorators: [ThemeDecorator],
-  initialGlobals: { theme: 'classic' },
+  initialGlobals: {
+    theme: 'classic',
+
+    /**
+     * The addon must not run axe by itself, because the sweep is already running axe.
+     *
+     * `@storybook/addon-a11y` analyses every story automatically as it renders, and it does
+     * that INSIDE the preview iframe — the same document `pnpm test:a11y` drives. axe-core
+     * is a singleton with a global "currently running" lock, and both consumers here resolve
+     * to the identical build (the addon's bundled 4.12.1, and `@axe-core/playwright@4.12.1`,
+     * which reuses `window.axe` when it finds it rather than injecting its own). So the two
+     * runs share one lock, and whoever arrives second is told
+     * `Axe is already running. Use await axe.run()…`.
+     *
+     * That is a RACE, not a failure — which is why it read as "works locally, broken in CI".
+     * A fast machine finished the addon's pass during the sweep's settle wait; a slower CI
+     * runner did not, and every story in both themes failed on the first `analyze()`.
+     *
+     * `manual: true` leaves the addon panel fully functional — it just waits to be asked
+     * instead of firing on render. Nothing is lost from the gate: `pnpm test:a11y` is what
+     * actually enforces accessibility, and it now owns the only axe run on the page.
+     */
+    a11y: { manual: true },
+  },
   globalTypes: {
     theme: {
       description: 'Classic by day, neon by night',

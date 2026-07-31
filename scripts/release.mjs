@@ -110,6 +110,25 @@ function gitOrNull(...args) {
   }
 }
 
+/**
+ * Runs Prettier over the files this script generated, in place.
+ *
+ * Called through the local binary rather than through `pnpm format`, which would walk the
+ * whole repo: the release must not depend on unrelated files already being clean, and it
+ * must not quietly reformat them into the release commit either.
+ *
+ * `--cache` is deliberately absent. Everything here was written microseconds ago, and
+ * Prettier's cache is keyed on mtime and size — the exact pair most likely to collide on
+ * a file rewritten within the same second.
+ */
+function formatted(...paths) {
+  execFileSync('pnpm', ['exec', 'prettier', '--write', '--log-level', 'warn', ...paths], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+}
+
 /* -------------------------------------------------------------------------- */
 /* Conventional commits                                                        */
 /* -------------------------------------------------------------------------- */
@@ -262,8 +281,17 @@ function updateChangelog(existing, section) {
   const head = existing.slice(0, index + marker.length);
   const tail = existing.slice(index + marker.length);
 
-  // Links live in a block at the very bottom, so a new one is appended, not spliced.
-  return `${head}\n\n${section.body}\n${tail.trimEnd()}\n${section.compare}\n`;
+  // Each part is trimmed at BOTH ends and re-joined here, rather than each part being
+  // trusted to carry the right number of newlines. Counting `\n`s by hand across four
+  // concatenated pieces is how v0.3.0 shipped a double blank line that failed
+  // `format:check` — in the release commit itself, which cannot be amended once tagged.
+  // Normalising at the joint makes spacing a property of this function instead of a
+  // property of whatever each renderer happened to append.
+  const sections = [head.trimEnd(), section.body.trim(), tail.trim()].filter((p) => p !== '');
+
+  // The compare link joins the reference-definition block at the very bottom, so it is
+  // appended with a SINGLE newline — a blank line here would split one link block into two.
+  return `${sections.join('\n\n')}\n${section.compare.trim()}\n`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -324,6 +352,13 @@ function main() {
 
   writeFileSync(CHANGELOG_PATH, changelog);
   const written = manifests.map((path) => bumpManifest(path, version));
+
+  // Format what we just generated BEFORE staging it. A release commit is the one commit
+  // in the repo that cannot be amended after the fact — the tag is already pointing at
+  // it — so it is also the one commit that must not be able to fail `format:check`. The
+  // generator being careful is not enough: `--write` makes Prettier, not this script, the
+  // authority on layout, which is the rule everywhere else in the repo.
+  formatted(CHANGELOG_PATH, ...written);
 
   git('add', 'CHANGELOG.md', ...written);
   git('commit', '-m', `chore(release): v${version}`);

@@ -28,9 +28,10 @@ Source: [`docs/prompts/kickoff-prompt.md`](./prompts/kickoff-prompt.md)
 - [x] Display name **Călător** in README; ASCII slug `calator` for repo, `@calator/*`
       scopes, identifiers
 - [x] The Romanian nod appears exactly once, in the README
-- [~] `<title>` done — a `default` + `%s · Călător` template in the root layout's `metadata`.
-  The brand `<h1 lang="ro">` exists, but on the placeholder home page; it moves to the real
-  chrome with the welcome gate
+- [x] `<title>` — a `default` + `%s · Călător` template in the root layout's `metadata`, and
+      the brand `<h1 lang="ro">` now lives in the real chrome. `/` spells the brand out rather
+      than relying on the template, which reaches CHILD segments only and so never applied to
+      the page sitting beside the layout that declares it (see decisions, wave 3b)
 - [x] A face that renders `ă` correctly in both themes — Fraunces via `next/font/google`,
       `subsets: ['latin', 'latin-ext']` (U+0103 lives in Latin Extended-A), `axes: ['opsz']`,
       exposed as `--cal-font-display`
@@ -258,14 +259,21 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
 
 ### Responsive
 
-- [ ] Mobile-first at 375px, enhanced at `sm/md/lg/xl`
-- [ ] Filter panel → Sheet on mobile with a sticky trigger
-- [ ] Card grid 1 → 2 → 3/4
-- [ ] Details stacks with a sticky bottom booking bar
-- [ ] Touch targets ≥ 44px, no horizontal scroll at any breakpoint
-- [~] Playwright MCP verification at 375×812 and 1440×900, both themes — done for the
-  Storybook primitives (it is what caught the Select trigger wobble, the unanimated overlays
-  and the Calendar painting selection onto the wrong element); no page exists to sweep yet
+- [x] Mobile-first at 375px, enhanced at `sm/md/lg/xl`
+- [x] Filter panel → Sheet on mobile with a sticky trigger
+- [x] Card grid 1 → 2 → 3/4 — measured at 375 / 768 / 1440: one, two, three columns
+- [x] Details stacks with a sticky bottom booking bar
+- [~] **No horizontal scroll anywhere** — `scrollWidth − clientWidth` is 0 on all twelve
+  screen × viewport combinations, after the mobile checkout's 104px overflow was traced to
+  a flex child that could not shrink. **Touch targets are the gap:** pagination was 32px
+  and is now 40; the icon affordances (theme toggle, account menu, the heart) sit at 36–40,
+  short of the 44px HIG bar and past WCAG 2.2 AA's 24×24. Closing the last 4–8px is a
+  density change across both themes and every story — cut deliberately, see decisions
+- [x] Playwright MCP verification at 375×812 and 1440×900, both themes — swept every page
+      in wave 3b and it found four defects a green suite could not, one of them visible only
+      by eye (the welcome gate rendering no avatar at all). Earlier it caught the Select
+      trigger wobble, the unanimated overlays and the Calendar painting selection onto the
+      wrong element
 - [ ] E2E mobile project alongside desktop
 
 ### Theming

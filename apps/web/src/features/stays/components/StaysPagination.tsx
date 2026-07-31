@@ -50,10 +50,16 @@ export function StaysPagination({
         Showing {startItem}–{endItem} of {total} {total === 1 ? 'stay' : 'stays'}
       </p>
 
+      {/*
+       * `md` and not `sm`: these are the only controls on the screen a thumb reaches for
+       * repeatedly, and `sm` painted them 32px tall — under every touch guideline there
+       * is. Paging is also the one action here whose mis-tap costs the most, because it
+       * replaces the whole grid rather than toggling something you can see undo itself.
+       */}
       <FlexItem align="center" gap="sm">
         <Button
           variant="secondary"
-          size="sm"
+          size="md"
           disabled={!hasPrev}
           onClick={() => onPageChange(page - 1)}
           aria-label="Previous page"
@@ -63,7 +69,7 @@ export function StaysPagination({
         </Button>
         <Button
           variant="secondary"
-          size="sm"
+          size="md"
           disabled={!hasNext}
           onClick={() => onPageChange(page + 1)}
           aria-label="Next page"

@@ -73,4 +73,15 @@ describe('StaysPagination', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Showing 37–42 of 42 stays');
     expect(screen.getByRole('button', { name: /next/i })).toBeDisabled();
   });
+
+  it('gives both page buttons a thumb-sized target', () => {
+    // Asserted as a class because jsdom has no layout engine — `getBoundingClientRect`
+    // answers 0×0 here, so the only observable form of "40px tall" is the token that
+    // produces it. A real browser measured these at 32px before the change, which is
+    // under every touch guideline there is; a phone is the viewport that pages most.
+    render(<StaysPagination page={2} pageSize={12} total={42} onPageChange={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: /previous/i })).toHaveClass('h-10');
+    expect(screen.getByRole('button', { name: /next/i })).toHaveClass('h-10');
+  });
 });

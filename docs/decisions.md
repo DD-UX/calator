@@ -1156,3 +1156,63 @@ runs _through_ the letterforms; two 600px columns would have centred each half s
 and produced two half-words side by side. `icon.svg` draws the `Č` as paths — a `<text>`
 element would depend on a font the renderer may not have, and the breve is the half of the
 name people drop.
+
+## Wave 3b — the sweep, and four things only a browser could say
+
+Twelve screen × viewport combinations, both themes, against a production build. Three
+defects fell out of a programmatic pass and a fourth out of looking at the pictures — and
+the interesting part is that **each one was invisible to the checks that should have
+caught it.**
+
+**A field could not shrink, so two of them could not fit a phone.** The mobile checkout
+overflowed by exactly 104px. `Input` renders a three-element stack (label, control, helper
+text), so the element that participates in a parent's flex layout is the WRAPPER, never
+the `<input>` — and the wrapper had no `min-w-0`. A flex child defaults to
+`min-width: auto`, which floors it at its content's intrinsic width: ~203px for an input,
+because the `size` attribute defaults to 20 characters in every browser. Two side by side
+therefore demanded 203 + 16 + 203 = 422px of a 375px viewport. `w-full` came with it, so
+the two fields share a flex basis and shrink to equal halves rather than to whatever their
+labels and error strings happen to measure. Six `className="flex-1"` props at call sites
+went away in the same change: `Input` merges consumer classes onto the CONTROL, so a
+layout instruction aimed at the wrapper was landing on the wrong element and doing nothing.
+The spec asserts the classes rather than the geometry, with a comment saying why — jsdom
+has no layout engine, so this class of bug is unobservable there by construction.
+
+**"Metelkova Art Hotelis confirmed."** The source bytes were correct — verified with
+`od -c`, because a missing space is exactly the kind of thing a re-read invents. The app's
+SWC drops the leading space of text that FOLLOWS an expression, where Vitest's esbuild
+keeps it, so the colocated unit test rendered the sentence correctly while the shipped page
+did not. Wrapping the name in a `<span>` did not help, and `{' '}` was normalized straight
+back out by Prettier. The fix puts the space inside a string literal, where it is a value
+no transform may collapse. The regression spec reads `element.textContent` directly:
+`toHaveTextContent` normalizes whitespace and would paper over precisely this bug.
+
+**`title.template` does not reach the page beside it.** The root layout declares
+`'%s · Călător'`, so `title: 'Welcome'` on `app/page.tsx` shipped as the bare word — the
+one screen whose entire job is to introduce the brand was the one tab that never said it.
+`template` applies to CHILD segments of the layout that declares it, and `app/page.tsx` is
+the SAME segment as `app/layout.tsx`. Every other route is a real child and does get it.
+
+**The gate showed no avatar and no name.** No probe flagged this; it took looking at
+`mobile-classic-welcome.jpg` and comparing it to the composition spec. `CurrentUserProvider`
+took a `hasSession` prop and skipped `getMe()` when false, reasoning that a request which
+"can only 401" should not be made. `/api/me` does not 401 — with no cookie it answers 200
+with the demo account, which is the entire point of an app with no auth. A passing unit
+test encoded the false premise in its title. The prop is deleted rather than inverted:
+session presence is enforced server-side by a redirect at both mount sites, so the client
+never needed to branch on it, and `getMe()` answers the right question on both sides of the
+gate. Caught only because the sweep ends in human eyes on a picture; the DOM had no `<img>`
+and every automated assertion was green.
+
+**Responsive, measured rather than asserted.** Card grid steps 1 → 2 → 3 across 375 / 768 /
+1440, and `scrollWidth - clientWidth` is 0 on every combination — no horizontal scroll
+anywhere. Touch targets are the honest gap: pagination measured 32px tall and is now 40
+(it is the control a thumb reaches for repeatedly, and a mis-tap there replaces the whole
+grid). The icon affordances — theme toggle, account menu, the heart — sit at 36–40px, short
+of the 44px HIG bar and comfortably past WCAG 2.2 AA's 24×24 (2.5.8). Closing the last 4–8px
+is a density change across two themes and every story in the kit, which is not what the
+remaining box is best spent on; recorded here rather than silently skipped.
+
+The through-line: **`validate.sh` proves the code compiles and agrees with itself. It cannot
+prove the product is what was asked for.** Two of these four shipped past a green suite, and
+one of them shipped past a test that asserted the wrong thing confidently.

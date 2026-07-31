@@ -1,3 +1,7 @@
+'use client';
+
+// Renders `motion.*` elements and calls `useReducedMotion` — client features both. See
+// Button.tsx for the full story of why an inherited boundary is not a declared one.
 import type { Transition } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';

@@ -1,3 +1,7 @@
+'use client';
+
+// `useId` is a hook, and hooks do not run in the RSC graph. See Button.tsx for the full
+// story of why an inherited boundary is not a declared one.
 import { useId } from 'react';
 
 import { cn } from '../../lib/cn.ts';

@@ -1,3 +1,13 @@
+'use client';
+
+// The directive is load-bearing, not decorative: this module calls `motion.create()` at
+// module scope (below), a client-only call that throws the moment it is evaluated inside
+// the RSC graph — before a single element renders. It was missing for a long time without
+// symptom because every consumer was itself a client component, so the boundary was
+// inherited from whoever imported it. The first SERVER component to reach for a button —
+// `app/not-found.tsx`, which has no business being a client component — turned every 404
+// in the app into a 500. A module that uses client features declares itself; it does not
+// rely on its callers to have done it. `clientBoundary.test.ts` now holds that line.
 import type { ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';

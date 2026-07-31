@@ -1,6 +1,6 @@
 {
   "name": "e2e",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Playwright: the golden path and the guardrails, in a real browser.",

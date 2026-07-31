@@ -1,0 +1,275 @@
+#!/usr/bin/env node
+
+/**
+ * Cut a milestone release: derive the version from the commits, write the changelog
+ * section, bump the root manifest, commit, tag.
+ *
+ *   node scripts/release.mjs --title "Foundation"        infer the bump, cut a release
+ *   node scripts/release.mjs --as 0.2.0                  force the version
+ *   node scripts/release.mjs --dry-run                   print everything, change nothing
+ *
+ * The release is always its own commit, never an amend of the last one. Amending
+ * rewrites the hash — and the changelog entry that was just written cites that hash,
+ * so the very first thing the release would do is make its own record wrong.
+ *
+ * ## Why this and not `semantic-release`
+ *
+ * `semantic-release` is built to publish to a registry from CI: it wants a token, a
+ * branch policy and a plugin chain, and it decides when to release by watching pushes.
+ * This repo publishes nothing, has one author and releases when a *phase* lands — a
+ * judgement call a push cannot make. What is actually wanted is the useful half:
+ * conventional commits in, a Keep a Changelog section and an annotated tag out. That
+ * half is ~200 lines and has no supply chain.
+ *
+ * It reads commits, writes two files and tags. It never pushes — see AGENTS.md.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const CHANGELOG_PATH = join(REPO_ROOT, 'CHANGELOG.md');
+const MANIFEST_PATH = join(REPO_ROOT, 'package.json');
+const REPO_URL = 'https://github.com/DD-UX/calator';
+
+/* -------------------------------------------------------------------------- */
+/* Shell                                                                       */
+/* -------------------------------------------------------------------------- */
+
+function git(...args) {
+  // stderr is piped rather than inherited so that an *expected* failure — `describe`
+  // on a repo with no tags — does not print "fatal:" to a console where it reads as
+  // a real error.
+  return execFileSync('git', args, {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
+
+function gitOrNull(...args) {
+  try {
+    return git(...args);
+  } catch {
+    return null;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Conventional commits                                                        */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Keep a Changelog names six sections and none of them is "chore". Dropping the types
+ * it does not name would have made this repo's first release an empty heading — the
+ * foundation commit is a `chore:`. So the map is total: every commit lands somewhere,
+ * and `Internal` carries the plumbing.
+ */
+const SECTIONS = [
+  ['breaking', 'Breaking'],
+  ['added', 'Added'],
+  ['changed', 'Changed'],
+  ['fixed', 'Fixed'],
+  ['removed', 'Removed'],
+  ['security', 'Security'],
+  ['docs', 'Documentation'],
+  ['internal', 'Internal'],
+];
+
+const TYPE_TO_SECTION = {
+  feat: 'added',
+  fix: 'fixed',
+  perf: 'changed',
+  refactor: 'changed',
+  style: 'changed',
+  revert: 'removed',
+  security: 'security',
+  docs: 'docs',
+  chore: 'internal',
+  build: 'internal',
+  ci: 'internal',
+  test: 'internal',
+};
+
+const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^)]+)\))?(?<bang>!)?: (?<subject>.+)$/;
+
+function parseCommits(range) {
+  // %x1f separates fields, %x1e separates records — both are control characters no
+  // commit message contains, which a newline emphatically is not.
+  const raw = git('log', '--no-merges', '--format=%H%x1f%s%x1f%b%x1e', ...(range ? [range] : []));
+  if (raw === '') return [];
+
+  return raw
+    .split('\x1e')
+    .map((record) => record.trim())
+    .filter((record) => record !== '')
+    .map((record) => {
+      const [hash = '', subject = '', body = ''] = record.split('\x1f');
+      const match = HEADER.exec(subject);
+      const breaking = Boolean(match?.groups?.bang) || /^BREAKING[ -]CHANGE:/m.test(body);
+
+      return {
+        hash: hash.slice(0, 7),
+        breaking,
+        type: match?.groups?.type ?? null,
+        scope: match?.groups?.scope ?? null,
+        subject: match?.groups?.subject ?? subject,
+      };
+    });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Versioning                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Pre-1.0, a breaking change bumps the MINOR rather than the major. That is what the
+ * spec means by "anything MAY change at any time" while major is zero, and shipping
+ * v1.0.0 because an internal type moved would claim a stability this does not have.
+ */
+function nextVersion(current, commits, previousTag) {
+  // Nothing has ever been tagged, so the manifest's version has not been claimed yet.
+  // Bumping here would burn v0.1.0 and open the changelog at v0.1.1, with no v0.1.0
+  // to compare against.
+  if (previousTag === null) return current;
+
+  const [major = 0, minor = 0, patch = 0] = current.split('.').map(Number);
+
+  const breaking = commits.some((commit) => commit.breaking);
+  const feature = commits.some((commit) => commit.type === 'feat');
+
+  if (breaking) {
+    return major === 0 ? `0.${minor + 1}.0` : `${major + 1}.0.0`;
+  }
+  if (feature) return `${major}.${minor + 1}.0`;
+  return `${major}.${minor}.${patch + 1}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Rendering                                                                   */
+/* -------------------------------------------------------------------------- */
+
+function renderSection(version, title, commits, previousTag) {
+  const grouped = new Map();
+
+  for (const commit of commits) {
+    const key = commit.breaking ? 'breaking' : (TYPE_TO_SECTION[commit.type ?? ''] ?? 'internal');
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(commit);
+  }
+
+  // UTC, matching `todayIso()` in `@calator/schemas/date-range`. Every date this repo
+  // writes down is UTC; a changelog that quietly used the author's local calendar
+  // would be the one exception, and exceptions are what people trip over.
+  const date = new Date().toISOString().slice(0, 10);
+  const heading = title ? `## [${version}] — ${date} — ${title}` : `## [${version}] — ${date}`;
+  const lines = [heading, ''];
+
+  for (const [key, label] of SECTIONS) {
+    const entries = grouped.get(key);
+    if (entries === undefined) continue;
+
+    lines.push(`### ${label}`, '');
+    for (const commit of entries) {
+      const scope = commit.scope === null ? '' : `**${commit.scope}:** `;
+      lines.push(`- ${scope}${commit.subject} (\`${commit.hash}\`)`);
+    }
+    lines.push('');
+  }
+
+  const compare =
+    previousTag === null
+      ? `[${version}]: ${REPO_URL}/releases/tag/v${version}`
+      : `[${version}]: ${REPO_URL}/compare/${previousTag}...v${version}`;
+
+  return { body: lines.join('\n').trimEnd(), compare };
+}
+
+const CHANGELOG_PREAMBLE = `# Changelog
+
+All notable changes to Călător are recorded here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the
+versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and the
+entries are generated from [Conventional Commits](https://www.conventionalcommits.org)
+by \`scripts/release.mjs\`. Releases mark **milestones**, not pushes: a version is cut
+when a phase lands and the full gate is green.
+
+## [Unreleased]
+`;
+
+function updateChangelog(existing, section) {
+  const marker = '## [Unreleased]';
+  const index = existing.indexOf(marker);
+
+  if (index === -1) throw new Error(`CHANGELOG.md is missing its "${marker}" heading`);
+
+  const head = existing.slice(0, index + marker.length);
+  const tail = existing.slice(index + marker.length);
+
+  // Links live in a block at the very bottom, so a new one is appended, not spliced.
+  return `${head}\n\n${section.body}\n${tail.trimEnd()}\n${section.compare}\n`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Entry point                                                                 */
+/* -------------------------------------------------------------------------- */
+
+function parseArgs(argv) {
+  const options = { title: null, as: null, dryRun: false };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--dry-run') options.dryRun = true;
+    else if (arg === '--title') options.title = argv[(i += 1)] ?? null;
+    else if (arg === '--as') options.as = argv[(i += 1)] ?? null;
+    else throw new Error(`Unknown argument: ${arg}`);
+  }
+
+  return options;
+}
+
+function main() {
+  const options = parseArgs(process.argv.slice(2));
+
+  const previousTag = gitOrNull('describe', '--tags', '--abbrev=0');
+  const range = previousTag === null ? null : `${previousTag}..HEAD`;
+  const commits = parseCommits(range);
+
+  if (commits.length === 0) {
+    console.error(`Nothing to release: no commits since ${previousTag ?? 'the first commit'}.`);
+    process.exit(1);
+  }
+
+  const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
+  const version = options.as ?? nextVersion(manifest.version, commits, previousTag);
+  const section = renderSection(version, options.title, commits, previousTag);
+
+  const existing = existsSync(CHANGELOG_PATH)
+    ? readFileSync(CHANGELOG_PATH, 'utf8')
+    : CHANGELOG_PREAMBLE;
+
+  const changelog = updateChangelog(existing, section);
+  const nextManifest = `${JSON.stringify({ ...manifest, version }, null, 2)}\n`;
+
+  if (options.dryRun) {
+    console.log(`v${manifest.version} → v${version}  (${commits.length} commits)\n`);
+    console.log(section.body);
+    console.log(`\n${section.compare}`);
+    return;
+  }
+
+  writeFileSync(CHANGELOG_PATH, changelog);
+  writeFileSync(MANIFEST_PATH, nextManifest);
+
+  git('add', 'CHANGELOG.md', 'package.json');
+  git('commit', '-m', `chore(release): v${version}`);
+
+  const message = options.title ? `v${version} — ${options.title}` : `v${version}`;
+  git('tag', '-a', `v${version}`, '-m', message);
+
+  console.log(`Tagged v${version}. Not pushed — that is yours to do.`);
+}
+
+main();

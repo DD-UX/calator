@@ -23,6 +23,8 @@
     "format": "prettier --write --cache .",
     "format:check": "prettier --check --cache .",
     "validate": "./scripts/validate.sh",
+    "release": "node scripts/release.mjs",
+    "release:dry": "node scripts/release.mjs --dry-run",
     "db:generate": "pnpm --filter db generate",
     "db:migrate": "pnpm --filter db migrate",
     "db:seed": "pnpm --filter db seed",

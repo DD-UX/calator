@@ -1,5 +1,3 @@
-> 🔗 **Live app:** _TODO — pre-submission blocker_ · 📚 **Storybook:** _TODO — pre-submission blocker_
-
 # Călător
 
 Boutique stays, **classic by day, neon by night**.
@@ -10,19 +8,33 @@ and its own API.
 
 > Călător — "traveler" in Romanian, a nod to Lateral's roots.
 
-_Screenshots of both themes: TODO (Phase — UI kit)._
+> **Not deployed.** Everything below runs from a fresh clone with no env file and no
+> external service. The deploy is one `git push` away and the runbook is
+> [written out below](#deploy); it is left undone deliberately, because pushing this
+> repository is the reviewer's call, not the build's.
+
+|                                                     Classic |                                                  Neon |
+| ----------------------------------------------------------: | ----------------------------------------------------: |
+|      ![Search, classic](docs/screenshots/stays-classic.jpg) |      ![Search, neon](docs/screenshots/stays-neon.jpg) |
+| ![Stay, classic](docs/screenshots/stay-details-classic.jpg) | ![Stay, neon](docs/screenshots/stay-details-neon.jpg) |
+|   ![Welcome, classic](docs/screenshots/welcome-classic.jpg) |   ![Welcome, neon](docs/screenshots/welcome-neon.jpg) |
+
+<sub>Mobile: [classic](docs/screenshots/stays-mobile-classic.jpg) ·
+[neon](docs/screenshots/stays-mobile-neon.jpg). The theme is read from a cookie in the
+root layout, so `data-theme` is correct in the first byte of HTML — there is no flash to
+suppress and the palette survives JavaScript being off.</sub>
 
 ---
 
 ## Quick start
 
 Local development needs **no env file and no external service**. The database is a
-single local file, created and seeded by `pnpm db:setup`. Turso appears only in the deploy
-runbook.
+single local file, created and seeded by `pnpm db:setup`. Turso appears only in the
+deploy runbook.
 
 ```bash
 nvm use            # Node 24 (pinned in .nvmrc)
-corepack enable    # pnpm, pinned in package.json#packageManager
+corepack enable    # pnpm 11.18.0, pinned in package.json#packageManager
 pnpm install
 pnpm db:setup      # migrate + seed the local file DB
 pnpm dev           # http://localhost:3000
@@ -31,10 +43,19 @@ pnpm dev           # http://localhost:3000
 > It is `db:setup` rather than `setup` because `pnpm setup` is a built-in pnpm command
 > that edits your shell profile, and built-ins win over package scripts.
 
+The app opens on a welcome gate. There is no sign-in: pressing **Continue as Maya
+Santos** sets a `calator_user` cookie and that is the whole session model. The UI says so
+in as many words — a mock dressed up as auth would be the one dishonest thing in here.
+
+**To see the interesting parts quickly:** pick any stay, choose dates on the calendar,
+book it, then try to book the same nights again — the server refuses with a 409 and the
+page says why. At checkout, card `4242 4242 4242 4242` succeeds and
+`4000 0000 0000 0002` is declined; both are labelled in the form.
+
 ### Commands
 
 ```bash
-pnpm dev                     # Next dev server (Turbopack)
+pnpm dev                     # Next dev server (Turbopack) + Storybook
 pnpm build                   # production bundles
 pnpm validate                # format check + typecheck + lint + unit tests
 ./scripts/validate.sh --scope packages/ui   # the same gate, one workspace
@@ -42,6 +63,7 @@ pnpm validate                # format check + typecheck + lint + unit tests
 pnpm test                    # unit (Vitest)
 pnpm test:e2e                # Playwright, desktop + mobile, freshly seeded local DB
 pnpm test:a11y               # axe over every story × both themes
+./scripts/smoke-api.sh       # every route handler over HTTP, against a running server
 
 pnpm format                  # Prettier (sorted imports + sorted Tailwind classes)
 pnpm lint                    # ESLint
@@ -52,8 +74,8 @@ pnpm db:generate             # drizzle-kit: diff schema → new migration
 pnpm db:migrate / db:seed    # local file DB — these read NO env files
 pnpm db:reset                # delete the local file, migrate, seed (refuses a remote URL)
 pnpm db:studio               # inspect data
-pnpm db:migrate:remote       # Turso — refuses to run unless CALATOR_DB_URL is set
-pnpm db:seed:remote          # ditto; both take their credentials from the environment
+pnpm db:migrate:remote       # Turso — reads .env.turso, and only .env.turso
+pnpm db:seed:remote          # ditto
 
 pnpm release:dry             # preview the next version and its changelog section
 pnpm release -- --title "…"  # cut the milestone: changelog, version bump, tag
@@ -79,12 +101,85 @@ config ──→ schemas ──→ db  ──┐
 | `packages/ui`      | Design system — tokens, primitives, motion presets, Storybook      |
 | `packages/config`  | Shared TypeScript, ESLint, Prettier and Tailwind configuration     |
 
-**Request flow.** _TODO: diagram once the first feature lands._
+Dependencies run one way. `apps/e2e` sits outside the graph looking in: it imports
+`schemas` (to parse responses with the same contracts the app uses) and `db` (to seed),
+and reaches the app over HTTP — deliberately **not** through the SDK, so a bug inside the
+SDK cannot make the specs and the app agree with each other and both be wrong.
 
-The app is **client-rendered by design**: React Server Components render the static
-shell, and every piece of domain data arrives through `@calator/sdk` calling `/api/*`.
-That boundary is enforced by ESLint, not by convention — importing `@calator/db` outside
-`apps/web/src/app/api/**` is a lint error.
+### Request flow
+
+The app is **client-rendered by design**. React Server Components render the static
+shell and nothing else; every piece of domain data arrives over HTTP through
+`@calator/sdk`. The network tab is meant to be read.
+
+```
+  browser
+     │
+     │  ①  RSC renders the shell — no domain data crosses this line
+     ▼
+  app/(app)/stays/page.tsx  ──►  features/stays/…/StaysContent.tsx   "use client"
+                                        │
+                                        │  ②  useAsyncResource → load(), awaited and abortable
+                                        ▼
+                                  @calator/sdk · getStays(query, signal)
+                                        │      safeParse the QUERY before it leaves
+                                        │
+                                        │  ③  the only fetch() in the frontend
+                                        ▼
+                                  GET /api/stays?q=…&checkIn=…&page=…
+                                        │
+                                        ▼
+                                  withRoute('GET /api/stays')   → requestId · status · durationMs
+                                        │
+                                        │  ④  StaysQuerySchema.safeParse — the SAME schema
+                                        │      the SDK used; a failure is 400 + flattened issues
+                                        ▼
+                                  @calator/db · Drizzle over libSQL
+                                        │
+                                        │  ⑤  NextResponse.json(… satisfies StaysResponseType)
+                                        ▼
+                                  @calator/sdk · safeParse the RESPONSE
+                                        │      → StayModel[]  ·  or a typed ApiError
+                                        ▼
+                                  status · data · error · isFirstLoad · isRefreshing
+```
+
+Every boundary crossing is `safeParse`d and never cast, in both directions, against a
+schema that lives in `packages/schemas` and is imported by the client, the server and the
+form resolver alike. There is no second definition of "a valid search" to drift out of
+sync.
+
+**The server is the source of truth**, and `POST /api/bookings` is where that is load
+bearing:
+
+1. `CreateBookingInputSchema.safeParse(await req.json())` — no shape is trusted.
+2. `getCurrentUserId()` reads the `calator_user` cookie
+   ([`server/identity.helpers.ts`](apps/web/src/server/identity.helpers.ts)). **Identity is
+   attached server-side only** — no request body carries a `userId`, ever, so no client can
+   book as somebody else by editing a payload.
+3. Inside one transaction: re-read the stay, re-check availability against blackout dates
+   and confirmed bookings, and **recompute the total from database prices**. The number the
+   checkout page displayed is display-only. Two people booking the same nights cannot both
+   win; the loser gets a `409` and a screen that explains it.
+
+### API surface
+
+Eleven route modules under `apps/web/src/app/api`. `./scripts/smoke-api.sh` exercises all
+of them over HTTP and asserts on status codes and bodies.
+
+| Route                            | Methods       | Purpose                                                     |
+| -------------------------------- | ------------- | ----------------------------------------------------------- |
+| `/api/health`                    | `GET`         | Liveness — `{ ok: true }`. What the e2e web server waits on |
+| `/api/session`                   | `POST DELETE` | Open and close the demo session (sets/clears the cookie)    |
+| `/api/me`                        | `GET`         | The current demo user                                       |
+| `/api/stays`                     | `GET`         | Search: filters, sort, availability, pagination             |
+| `/api/stays/[slug]`              | `GET`         | One stay with its rating summary                            |
+| `/api/stays/[slug]/availability` | `GET`         | Blocked ranges, for the calendar                            |
+| `/api/stays/[slug]/reviews`      | `GET POST`    | Published reviews; add one, subject to moderation           |
+| `/api/favorites`                 | `GET`         | The current user's saved stays                              |
+| `/api/favorites/[stayId]`        | `PUT DELETE`  | Save and unsave                                             |
+| `/api/bookings`                  | `POST`        | Create — re-validates availability, recomputes the total    |
+| `/api/bookings/[code]`           | `GET`         | Look a confirmed booking up by its code                     |
 
 ---
 
@@ -96,28 +191,80 @@ The full log, including rejected alternatives, lives in
 - **Next route handlers as the backend** — one deployable, one type system, no CORS.
 - **libSQL / Turso** — the driver is pure JS, so there is no native module to compile and
   no postinstall script to trust; the same code runs against a local file and a hosted
-  database.
+  database, chosen by environment.
 - **No auth, demo identity** — a cookie-scoped user, attached server-side only. Real auth
-  is scope, not insight.
-- **Mocked payments**, framed as mocks in the UI.
-- **URL-state search** — filters live in the query string, so every result set is
-  shareable and the back button behaves.
+  is scope, not insight, and a fake login screen would only be theatre.
+- **Mocked payments**, framed as mocks in the UI, with a decline card so the failure path
+  is demonstrable rather than described.
+- **URL-state search** — applied filters live in the query string, so every result set is
+  shareable and the back button behaves. Draft edits in the filter panel stay local until
+  applied.
+- **Money is integer cents** everywhere — storage, transport and arithmetic. It becomes a
+  string once, at the render edge.
+- **Two themes, one token sheet.** Components read `--cal-*` custom properties and never a
+  literal colour; both palettes are held to WCAG AA by `pnpm test:a11y` rather than by a
+  comment claiming they are.
 
 ---
 
 ## Testing
 
-| Tier | Tool       | Scope                                                  |
-| ---- | ---------- | ------------------------------------------------------ |
-| Unit | Vitest     | Pure logic: pricing, availability, date maths, schemas |
-| E2E  | Playwright | Happy paths in a desktop **and** a mobile project      |
-| A11y | axe        | Every story × both themes; non-zero exit on violation  |
+| Tier | Tool       | Scope                                                                              |
+| ---- | ---------- | ---------------------------------------------------------------------------------- |
+| Unit | Vitest     | 88 colocated files — pricing, availability, date maths, schemas, hooks, components |
+| E2E  | Playwright | 6 specs × a desktop and a mobile project, against a production build               |
+| A11y | axe        | Every story × both themes; non-zero exit on any violation                          |
+
+Unit tests are colocated (`Foo.tsx` beside `Foo.test.tsx`) and land in the same commit as
+the code they cover. The browser suite runs against `next build` output on its own port,
+with every `CALATOR_*` variable **deleted** from the environment first — deleted rather
+than blanked, because the database client tests for presence and an empty URL fails at
+connect time with a message that explains nothing.
+
+The six specs are the ones worth having: the booking a visitor came to make, the
+double-booking the server refuses, the review held for moderation next to the one that
+publishes, the theme that survives a reload and arrives already applied in the server
+HTML, the search that finds nothing and says so, and the session that opens and closes.
+
+They earned their keep on the first green run, by finding two shipped defects that no unit
+test could see — because the unit tests mock the very hooks that carried them. `/stays`
+never re-fetched when the URL changed, so filtering and paging rewrote the address bar
+while the grid sat frozen; and `useAsyncResource` reported "loaded, zero results" on its
+first render, so every list server-rendered its empty state before it had asked a
+question. Both are fixed, both have regression tests, and the second is written up in
+[`docs/decisions.md`](docs/decisions.md).
 
 ---
 
 ## Observability
 
-_TODO — structured logging (pino) lands with the API._
+Structured JSON logging via **pino**. Every route handler is wrapped by `withRoute`
+([`server/route.helpers.ts`](apps/web/src/server/route.helpers.ts)), which stamps a
+request id, times the handler, and emits one line per request whatever the outcome:
+
+```json
+{
+  "level": 30,
+  "requestId": "801290e7-0b78-418d-b84d-bc194c49c6e6",
+  "method": "GET",
+  "route": "GET /api/stays",
+  "status": 200,
+  "durationMs": 4,
+  "msg": "GET GET /api/stays 200 4ms"
+}
+```
+
+The level follows the status — `5xx` logs at `error`, `4xx` at `warn`, everything else at
+`info` — so a log search for real failures does not have to know which status codes matter.
+Unhandled throws are logged with their message and stack, keyed to the same request id,
+before the 500 goes out.
+
+There is no `pino-pretty` transport wired in. Transports spawn a worker thread that the
+bundler has to be taught about, and the payoff is colour; `pnpm --filter web dev | npx pino-pretty`
+gets the same result without the dependency.
+
+`GET /api/health` is the liveness probe, and is what the Playwright web server waits on
+before the first spec runs.
 
 ---
 
@@ -130,29 +277,95 @@ bumps the version and cuts an annotated tag. `scripts/release.mjs` is ~200 lines
 never pushes; see [decisions](./docs/decisions.md#releases) for why not `semantic-release`.
 
 CI runs three independent jobs so one push reports everything that is wrong: `verify`
-(format → typecheck → lint → unit → build), `e2e`, and `a11y`.
+(format → typecheck → lint → unit → build), `e2e`, and `a11y`. All three run against a
+freshly seeded local file database; no job needs a secret.
 
-_TODO — Vercel + Turso deploy runbook._
+### Deploy
+
+The application code needs no changes to run against Turso — `packages/db` picks its
+world from the environment, and with nothing set it opens the local file.
+
+```bash
+# 1. Create the database (Turso CLI, or the Vercel Marketplace integration)
+turso db create calator
+turso db show calator --url          # → libsql://calator-<org>.turso.io
+turso db tokens create calator       # → the auth token
+
+# 2. Migrate and seed it — explicitly, from a gitignored .env.turso
+cat > .env.turso <<'EOF'
+CALATOR_DB_URL=libsql://calator-<org>.turso.io
+CALATOR_DB_AUTH_TOKEN=<token>
+EOF
+pnpm db:migrate:remote
+pnpm db:seed:remote
+
+# 3. Deploy
+vercel --prod
+```
+
+Set these in the Vercel project (or let the Marketplace integration inject its own names,
+which are honoured as fallbacks):
+
+| Variable                | Notes                                                                |
+| ----------------------- | -------------------------------------------------------------------- |
+| `CALATOR_DB_URL`        | Falls back to `CALATOR_TURSO_DATABASE_URL`; then to the local file   |
+| `CALATOR_DB_AUTH_TOKEN` | Falls back to `CALATOR_TURSO_AUTH_TOKEN`                             |
+| `NEXT_PUBLIC_APP_URL`   | The deployed origin — `metadataBase` for link previews and OG images |
+
+Two guardrails worth knowing about. `db:reset` deletes the database file only when the URL
+starts with `file:`; against a remote it degrades to migrate + seed, so there is no
+sequence of arguments that unlinks production. And the local scripts read **no** env files
+at all — remote work is always the `:remote` variant, always explicit, so a stray export
+in a shell cannot silently point a seed at the hosted database.
 
 ---
 
 ## What I'd do next
 
-_TODO — kept honest as scope decisions get made, never back-filled at the end._
+In the order I would actually do it.
+
+1. **Deploy it.** Everything above is written and untested against a real Turso instance;
+   that is the one claim in this README I cannot make with a straight face yet.
+2. **Close the touch targets.** Pagination went 32px → 40px, but the icon affordances
+   (theme toggle, account menu, the heart) sit at 36–40px — past WCAG 2.2 AA's 24×24, short
+   of the 44px HIG bar. It is a density change across both themes and every story, which is
+   why it was cut rather than half-done.
+3. **A real availability index.** `GET /api/stays` filters availability in application code
+   before counting and paginating, which is correct and does not scale: it reads every
+   candidate stay's blocked ranges per request. At two dozen stays it is free; the fix is a
+   date-range index and a SQL-side `NOT EXISTS`, and it wants a dataset big enough to
+   measure.
+4. **Compare drawer** — the one Tier C feature, cut wholesale rather than shipped thin.
+5. **Payments and auth, honestly.** Both are mocked and labelled as mocks. Making either
+   real is integration work, not design work, and it would have crowded out the parts of
+   this build that show judgement.
+
+Cuts are recorded as they were made in [`docs/checklist.md`](docs/checklist.md) — `[x]`
+done, `[~]` partial with the reason, `[–]` deliberately not done. Nothing in there was
+back-filled at the end.
 
 ---
 
 ## LLM usage
 
-Built with **Claude Code** (Opus). The kickoff specification is committed at
-[`docs/prompts/kickoff-prompt.md`](docs/prompts/kickoff-prompt.md), and the standing
-rules the agent works under are in [`AGENTS.md`](AGENTS.md).
+Built with **Claude Code** (Opus). The prompts are committed, unedited, at
+[`docs/prompts/`](docs/prompts/), and the standing rules the agent works under are in
+[`AGENTS.md`](AGENTS.md) — that file is the interesting artefact, and it is law rather
+than advice.
 
 **Workflow:** spec-first prompt → tiered execution (must-ship before nice-to-have) →
-Playwright MCP visual verification at 375×812 and 1440×900 in both themes → human review
-of every diff.
+parallel subagents scoped one-per-workspace so they cannot collide → Playwright MCP visual
+verification at 375×812 and 1440×900 in both themes → human review of every diff.
 
-**Guardrails:** typed contracts end to end (Zod schemas shared by the API, the SDK and
-the forms), deterministic seeds, tests as acceptance criteria, a validation gate on every
-turn, permission ask-gates on anything expensive to undo, and no secrets in prompts or
-commits.
+**Guardrails:** typed contracts end to end (Zod schemas shared by the API, the SDK and the
+forms), a deterministic seed, tests as acceptance criteria rather than an afterthought, a
+validation gate that blocks the end of any turn that left the tree broken, permission
+ask-gates on anything expensive to undo, and no secrets in prompts or commits.
+
+**Where it needed a human.** The model is good at breadth and consistency and bad at
+knowing when it is wrong. Every defect that mattered in this build was caught by something
+external to the model's own judgement — the a11y suite failing on muting done with opacity
+instead of colour, a visual sweep finding a welcome gate that rendered no avatar at all,
+and the browser suite finding two bugs the unit tests were structurally incapable of
+seeing. The lesson is not "review the diffs" but "make the feedback loops real", and then
+believe them over the model.

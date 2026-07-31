@@ -188,18 +188,21 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
       `MoneyText`, `StateEmpty`/`StateError`, the date and search-param helpers, the `(app)`
       layout. Single-owner and sequential by law 7, because every parallel track below
       imports it. 16 files, 112 unit tests
-- [ ] `/` welcome gate — "Continue as Maya Santos", demo label, redirect when the cookie
+- [x] `/` welcome gate — "Continue as Maya Santos", demo label, redirect when the cookie
       exists
-- [ ] `/stays` — search, filters behind an explicit Apply, sort, responsive grid, URL-synced
-      applied state, debounced text search
-- [ ] `/stays/[slug]` — gallery, summary block, reviews + add-review form, availability
+- [x] `/stays` — search, filters behind an explicit Apply, sort, responsive grid, URL-synced
+      applied state, debounced text search. Server shell + `StaysContent` behind Suspense,
+      because `metadata` is read from server components only and `useSearchParams` needs the
+      boundary
+- [x] `/stays/[slug]` — gallery, summary block, reviews + add-review form, availability
       calendar, live price breakdown, Book CTA, 404 on unknown slug, date continuity from
       the search URL
 - [ ] `/checkout` — prefilled guest details, mocked payment, magic decline card
       `4000 0000 0000 0002`, 409 recovery UI
 - [ ] `/confirmation/[code]` — survives refresh
-- [ ] `/favorites` (Tier B)
-- [~] Global header — brand mark, ThemeToggle and the user chip are built and tested; the
+- [x] `/favorites` (Tier B) — list + optimistic remove with snapshot rollback
+- [~] Global header — brand mark (now the `<h1>`, so pages open at `<h2>`), ThemeToggle and
+  the user chip are built and tested; the
   favorites entry point moved INTO the account menu rather than sitting beside it as a
   heart with a live count. A count in the header is a second source of truth for a
   number the favorites page already owns, and it buys a badge nobody asked for; the
@@ -211,15 +214,22 @@ All ten handlers exist and were exercised over HTTP against a freshly seeded dat
 
 ### CSR doctrine & loading states
 
-- [ ] RSC only for the static shell; all domain data through the SDK over HTTP
+- [~] RSC only for the static shell; all domain data through the SDK over HTTP — holds on
+  every page built so far. The server components read request state only (the session
+  cookie at `/`, the resolved theme in the root layout, `params`/`searchParams` in the
+  shells); not one of them touches a domain resource
 - [x] Enforced by ESLint — importing `@calator/db` outside `apps/web/src/app/api/**` and
       `src/server/**` is a lint error. `src/server/**` joined the exemption when the route
       internals moved there; it is server-only code by construction, and the boundary the rule
       protects is "no page or component touches the database", which still holds
-- [ ] Structural-twin skeletons — zero layout shift
-- [ ] Disabled-with-spinner on every mutation
-- [ ] Inline pending states on refreshes
-- [ ] Every spinner behind the anti-flash gate
+- [~] Structural-twin skeletons — zero layout shift (`StaysGridSkeleton`,
+  `StayDetailsSkeleton`, `FavoritesSkeleton`, the gate's own; checkout still owes one)
+- [~] Disabled-with-spinner on every mutation (the gate CTA, the review form, favorite
+  writes; checkout still owes one)
+- [~] Inline pending states on refreshes (the stays grid dims and says so rather than
+  collapsing back to a skeleton)
+- [~] Every spinner behind the anti-flash gate — `useDelayedFlag` on the mutations,
+  deliberately NOT on the first-load skeletons
 
 ### Responsive
 
@@ -376,25 +386,30 @@ Overrides nothing in section 1; it sequences it.
 
 - [x] API first — identity helper, stays, reviews, favorites, bookings, `/api/me`, pino in
       every handler, `safeParse` → 400 flattened everywhere
-- [ ] Run `create-feature` for each feature folder, including `common`, before building it
-- [ ] Pages, in the stated parallelism (gate ∥ stays; details/checkout/confirmation sequential;
-      chrome single-owner)
-- [ ] CSR doctrine throughout — every fetch ships its designed pending state
-- [~] Ratings are integers 1–5 at every layer — schema and DB CHECK enforce it and the API
-  rejects anything else; `StarRating` exists and can only produce whole stars. The review FORM
-  that must parse the same schema does not exist yet
-- [~] Fraunces done; `data-theme` no-flash script and the real `<h1 lang="ro">` land with the
-  chrome
+- [x] Run `create-feature` for each feature folder, including `common`, before building it
+- [~] Pages, in the stated parallelism (gate ∥ stays; details/checkout/confirmation sequential;
+  chrome single-owner) — wave 0 `common` single-owner, wave 1 four features in parallel
+  with zero shared files; checkout and confirmation remain
+- [~] CSR doctrine throughout — every fetch ships its designed pending state (true of every
+  page built; checkout and confirmation remain)
+- [x] Ratings are integers 1–5 at every layer — schema and DB CHECK enforce it, the API
+      rejects anything else, `StarRating` can only produce whole stars, and
+      `StayDetailsAddReviewForm` resolves against `CreateReviewInputSchema` — the same schema the
+      endpoint parses. The stay's `avgRating` is labelled as an average and shown to one decimal
+- [x] Fraunces done; the theme is resolved from the cookie server-side (no flash, no script)
+      and the real `<h1 lang="ro">` is the header's brand mark
 
 ### Composition spec — the welcome gate (`/`)
 
 Given mid-round, binding for the pages phase.
 
-- [ ] Full-viewport centered column, no chrome but a floating top-right ThemeToggle
-- [ ] Eyebrow · `<h1 lang="ro">` in Fraunces · subtitle · Maya with the demo label · teal
+- [x] Full-viewport centered column, no chrome but a floating top-right ThemeToggle
+- [x] Eyebrow · `<h1 lang="ro">` in Fraunces · subtitle · Maya with the demo label · teal
       `lg` CTA as the only saturated interactive element
-- [ ] Neon carries the mood through glow shadows, no extra animation; both themes AA
-- [ ] One entrance only — ~10px fade-up, reduced-motion collapses to opacity, nothing loops
+- [~] Neon carries the mood through glow shadows, no extra animation; both themes AA — the
+  glow comes from the kit's own neon tokens, so the gate adds nothing; confirmed at the
+  visual pass
+- [x] One entrance only — ~10px fade-up, reduced-motion collapses to opacity, nothing loops
 
 ### Final gate and close
 
@@ -452,17 +467,19 @@ section wins. Its binding laws change **how** the work is verified, not what shi
 
 ### Step 2 — the pages
 
-- [ ] `/` welcome gate to the given composition spec
-- [ ] `/stays` — filters, sort, applied-only URL sync
-- [ ] `/stays/[slug]` — gallery + lightbox, favorite, reviews + add-review, availability,
+- [x] `/` welcome gate to the given composition spec
+- [x] `/stays` — filters, sort, applied-only URL sync
+- [x] `/stays/[slug]` — gallery + lightbox, favorite, reviews + add-review, availability,
       price, date continuity
 - [ ] Checkout — server re-validation, magic decline card, 409 as a designed state
 - [ ] Confirmation from the server's response
-- [ ] Favorites — list + remove
-- [ ] Global chrome — header, user menu, theme toggle, no flash
+- [x] Favorites — list + remove
+- [x] Global chrome — header, user menu, theme toggle, no flash (theme resolved from the
+      cookie server-side)
 - [ ] Link previews — icon, title template, `metadataBase`, split-theme OG image
-- [ ] Law 8: every component/context/helper/hook ships its colocated unit test in the same
-      commit
+- [~] Law 8: every component/context/helper/hook ships its colocated unit test in the same
+  commit — held through waves 0 and 1 (the wave-1 audit found three untested
+  stay-details components and closed them before the commit); re-checked per wave
 
 ### Step 3 — e2e
 

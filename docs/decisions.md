@@ -971,3 +971,68 @@ rule rejects. The obvious modern answer, `useEffectEvent`, is wrong here — eff
 may only be called from effects, and `load()` exists precisely to be called from handlers.
 The write moved into a dependency-less effect instead, with the `useRef` initializer
 covering the one render the effect has not yet followed.
+
+## Wave 1 — four screens in parallel, and the audit that followed
+
+Welcome, stays, stay-details and favorites were built by four agents that share no files.
+The join was green on the first `./scripts/validate.sh --scope apps/web` — which is
+exactly why the audit afterwards was worth doing. Everything below passed format,
+typecheck, lint and 188 unit tests while being wrong; none of it is the kind of wrong a
+linter is able to see.
+
+**`<h1>` belongs to the brand, in the header, on every page.** The four agents produced
+three different answers (the gate used the brand, stay-details used the stay name, stays
+and favorites used `<h2>` and had no `<h1>` at all), so the rule needed settling rather
+than averaging. AGENTS.md is not ambiguous: "`<h1>` is reserved for the brand, one per
+page. Everything else starts at `<h2>`." The wave-0 `AppHeader` had talked itself out of
+this — it reasoned that a layout-level `<h1>` would leave each page "with two or none" —
+but that only follows if pages bring their own `<h1>`, and the same sentence forbids them
+from doing so. A layout `<h1>` gives every page exactly one, which is the thing asked
+for. So the header's mark became the `<h1>`, the stay name stepped down to `<h2>`, and
+its sections to `<h3>`. The welcome gate keeps its own `<h1>`: it renders outside the
+`(app)` group, has no header, and is the one screen whose subject genuinely is the brand.
+
+**Two silent runtime bugs, both invisible to green tests.**
+
+The first: `StayDetailsContent` loaded the stay, then called `availabilityResource.load()`
+and `reviewsResource.load()` in the same continuation. Those fetchers read
+`stayResource.data`, which is state that React has not committed yet at that point — and
+`useAsyncResource` deliberately refreshes its fetcher ref _in an effect_, so the closure
+still saw `null` and both fetchers returned their empty placeholder. Every first visit to
+a stay would have shown zero reviews and a calendar with nothing blocked, and the unit
+tests were clean because they inject the resources as props. The fix passes the loaded
+stay's id forward explicitly instead of reading it back out of state.
+
+The second: the booking panel turned the calendar's `Date` into a string with
+`.toISOString().slice(0, 10)`. react-day-picker hands back local midnight, and
+`toISOString` converts to UTC — so anywhere west of Greenwich, picking the 12th sends the
+11th. `date.helpers.ts` already carried a comment warning about this hazard in the
+opposite direction; it now also exports `toIsoDate`, the inverse of the `toLocalDate` it
+was already using, and the panel goes through it.
+
+**Naming, and the reason it is not bikeshedding.** AGENTS.md asks for feature-prefixed
+component files; stays shipped `Grid.tsx`/`Pagination.tsx` and stay-details shipped
+`Skeleton.tsx`, which collides by name with the kit's own `Skeleton` and had already led
+to a file importing one while being named the other. All twelve were renamed to carry
+their prefix, and `GridSkeleton` — a second exported component living inside `Grid.tsx` —
+became its own file, per the no-inline-sub-components rule.
+
+**`metadata` in a client component is not metadata.** `/stays` was `'use client'` and
+also exported `const metadata`, which Next silently ignores; the page had no title at
+all. Split into a server `page.tsx` that owns the metadata and a `StaysContent` client
+component that owns the fetching. Separately, three pages set titles like
+`'Welcome · Călător'` as strings, which the root layout's `'%s · Călător'` template turns
+into `Welcome · Călător · Călător`. Titles are now the bare subject, and the template
+does its job.
+
+**Law 8 was not honoured by one track.** `AddReviewForm`, `BookingPanel` and the
+stay-details skeleton shipped with no colocated test. Written in this same commit, which
+is where they should have been.
+
+**One boundary was crossed.** The stay-details agent wrote to `apps/web/src/test/
+fixtures.ts`, which was not in its ownership list. The edit is additive and every other
+track's tests still pass, so it is kept rather than reverted — but it arrived with a raw
+`status: 'published'` string instead of the moderation value map, and with `stayId`
+hardcoded in two factories rather than derived from `makeStay()`. Both tidied. The
+lesson for wave 2 is that shared fixtures need naming as single-owner territory in the
+brief, the same way the layout and the providers already are.

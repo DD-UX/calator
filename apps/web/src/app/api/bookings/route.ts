@@ -1,9 +1,3 @@
-import { BLOCKING_BOOKING_STATUS, toBlockedRanges } from '~/server/availability.helpers.ts';
-import { generateConfirmationCode } from '~/server/booking.helpers.ts';
-import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
-import { getCurrentUserId } from '~/server/identity.helpers.ts';
-import { badRequest, conflict, notFound } from '~/server/response.helpers.ts';
-import { withRoute } from '~/server/route.helpers.ts';
 import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
@@ -13,6 +7,13 @@ import { CreateBookingInputSchema } from '@calator/schemas/booking';
 import { BOOKING_STATUS } from '@calator/schemas/constants';
 import { isRangeAvailable } from '@calator/schemas/date-range';
 import { computeBookingPrice } from '@calator/schemas/money';
+
+import { BLOCKING_BOOKING_STATUS, toBlockedRanges } from '~/server/availability.helpers.ts';
+import { generateConfirmationCode } from '~/server/booking.helpers.ts';
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { getCurrentUserId } from '~/server/identity.helpers.ts';
+import { badRequest, conflict, notFound } from '~/server/response.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 
 /**
  * POST /api/bookings — create a new booking.

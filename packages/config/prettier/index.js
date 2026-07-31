@@ -33,8 +33,13 @@ const config = {
   ],
 
   /**
-   * Import groups: node builtins → external → workspace → relative.
+   * Import groups: node builtins → external → workspace → app-internal → relative.
    * `<TYPES>` entries keep `import type` lines grouped alongside their values.
+   *
+   * `~/` is `apps/web`'s alias for its own `src/`. Without an explicit group it falls
+   * into `<THIRD_PARTY_MODULES>` and sorts by character code — `~` is 126, above every
+   * letter — so a file's own modules land ABOVE `next` and `react`. It reads as a
+   * mistake, and it is one, just not the author's.
    */
   importOrder: [
     '<BUILTIN_MODULES>',
@@ -44,6 +49,9 @@ const config = {
     '',
     '<TYPES>^@calator/',
     '^@calator/(.*)$',
+    '',
+    '<TYPES>^~/',
+    '^~/(.*)$',
     '',
     '<TYPES>^[.]',
     '^[.]',

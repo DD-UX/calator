@@ -1,4 +1,14 @@
-@import 'tailwindcss';
+/**
+ * The design system's token sheet IS this app's stylesheet.
+ *
+ * `@calator/ui/theme.css` opens with `@import 'tailwindcss'` itself, so importing it
+ * here is the whole setup — and the app must NOT import Tailwind again above it, which
+ * would emit preflight twice. There is no `tailwind.config.js` anywhere in the repo on
+ * purpose: v4 is CSS-first, the `@theme inline` block at the bottom of that file maps
+ * every `--cal-*` token onto a Tailwind utility namespace, and `inline` is what lets
+ * `[data-theme]` re-resolve them at runtime instead of at build time.
+ */
+@import '@calator/ui/theme.css';
 
 /**
  * Tailwind v4 auto-detects sources by walking up from this file and skips
@@ -7,5 +17,27 @@
  */
 @source '../../../../packages/ui/src';
 
-/* Theme tokens (`--cal-*`, classic + neon) are authored in @calator/ui and
-   imported here once the kit lands in Phase 2. */
+/**
+ * The page owns the base surface and ink so that no screen has to remember to.
+ *
+ * Both are token references, so switching `data-theme` on `<html>` repaints the whole
+ * document with no other work — which is also what makes the pre-paint script in the
+ * layout sufficient on its own.
+ */
+@layer base {
+  html {
+    background-color: var(--cal-surface-page);
+    color: var(--cal-ink);
+  }
+
+  /**
+   * The kit's focus rings are drawn with `ring-offset`, which needs to know what it is
+   * offsetting against; without this it composites against transparent and the ring
+   * looks doubled on raised surfaces.
+   */
+  *,
+  ::before,
+  ::after {
+    --tw-ring-offset-color: var(--cal-surface-page);
+  }
+}

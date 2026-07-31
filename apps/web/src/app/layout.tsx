@@ -2,6 +2,11 @@ import type { Metadata } from 'next';
 import type { PropsWithChildren } from 'react';
 import { Fraunces } from 'next/font/google';
 
+import { Toaster } from '@calator/ui/components/Toast';
+
+import { ThemeProvider } from '~/features/common/context/Theme.context.tsx';
+import { getCurrentTheme } from '~/server/theme.helpers.ts';
+
 import './globals.css';
 
 /**
@@ -26,10 +31,27 @@ export const metadata: Metadata = {
     'Discover boutique hotels and unique stays, read what guests say, and book in a few clicks.',
 };
 
-export default function RootLayout({ children }: PropsWithChildren) {
+/**
+ * Async because the theme is resolved from the request's cookie, which is what lets
+ * `data-theme` be correct in the very first byte of HTML. No pre-paint script, nothing
+ * to suppress a hydration warning for, and the palette survives JavaScript being off.
+ */
+export default async function RootLayout({ children }: PropsWithChildren) {
+  const theme = await getCurrentTheme();
+
   return (
-    <html lang="en" data-theme="classic" suppressHydrationWarning>
-      <body className={`${fraunces.variable} antialiased`}>{children}</body>
+    <html lang="en" data-theme={theme}>
+      <body className={`${fraunces.variable} antialiased`}>
+        <ThemeProvider initialTheme={theme}>
+          {children}
+          {/*
+           * Mounted once, at the root, outside the page tree — a toast fired during a
+           * navigation must outlive the screen that fired it, which it cannot do if the
+           * region unmounts with the route.
+           */}
+          <Toaster />
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

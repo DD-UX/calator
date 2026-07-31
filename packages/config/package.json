@@ -9,6 +9,7 @@
     "./eslint/react": "./eslint/react.js",
     "./eslint/next": "./eslint/next.js",
     "./prettier": "./prettier/index.js",
+    "./vitest/jsdom-stubs": "./vitest/jsdom-stubs.ts",
     "./tsconfig/base.json": "./tsconfig/base.json",
     "./tsconfig/library.json": "./tsconfig/library.json",
     "./tsconfig/react-library.json": "./tsconfig/react-library.json",

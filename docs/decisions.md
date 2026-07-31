@@ -753,25 +753,48 @@ claiming a cause it did not have). Both were written as promises about the futur
 then left behind by the future arriving. Comments that describe intent age badly; the
 ones that describe a constraint do not.
 
-## Theme lives in localStorage and is applied before paint
+## Theme lives in a cookie, so there is no flash to prevent
 
 `ThemeToggle` is deliberately presentational — it takes `theme` and `onThemeChange` and
-touches neither `document` nor storage — so the app owns persistence. That ownership
-lands in `features/common/context/Theme.context.tsx`: state, the write to
-`document.documentElement.dataset.theme`, and the write to `localStorage`.
+touches neither `document` nor storage — so the app owns persistence. That ownership is
+split by who can see the value: `src/server/theme.helpers.ts` reads the cookie on the
+request, and `features/common/context/Theme.context.tsx` holds the state, flips the
+attribute, and writes the cookie back when the user presses the button.
 
-The choice between a cookie and `localStorage` is decided by who needs to read it. The
-server renders no themed markup — `data-theme` sits on `<html>` and every token resolves
-from it in CSS — so the server never needs the value, which removes the only real
-argument for a cookie. What matters instead is that the value is applied BEFORE first
-paint, or the classic palette flashes in front of a neon user on every navigation. So a
-small inline script runs in `<head>`, reads storage, and sets the attribute
-synchronously. It is the one place in this app where a blocking inline script is the
-correct tool: any React-side application, even in a layout effect, happens after the
-browser has already painted.
+**This overturns what was planned one section above.** The plan said `localStorage` plus
+a blocking inline `<script>` in `<head>`, on the reasoning that "the server renders no
+themed markup, so the server never needs the value". That reasoning is wrong, and the
+root layout is the counter-example: it renders `<html data-theme="…">`. The server does
+need the value — it needs it to write that attribute — and `localStorage` is the one
+place a server cannot look. Everything the script approach requires follows from that
+single blind spot: `dangerouslySetInnerHTML` to emit the script body, a
+`suppressHydrationWarning` to legalise the attribute it mutates behind React's back, and
+a theme that quietly stops working with JavaScript disabled. Three concessions to work
+around a constraint we chose.
 
-`suppressHydrationWarning` is already on `<html>` in the root layout, which is what makes
-this legal — the script mutates the attribute React is about to reconcile.
+A cookie is sent with the document request. The layout awaits `getCurrentTheme()` and
+renders the correct attribute in the first byte of HTML, so the palette is right before
+the browser has parsed `<head>` — not corrected shortly after. There is no script, no
+suppression, and nothing for React to disagree with at hydration, because the value it
+hydrates with is the value the server used. Verified by request rather than by argument:
+`curl` with no cookie yields `data-theme="classic"`, with `calator_theme=neon` yields
+`data-theme="neon"`, and with `calator_theme=hacked` yields `classic`.
+
+The app already resolves identity from `calator_user` exactly this way, so this is the
+existing pattern rather than a new one — which is the part that makes the original plan
+read worse in hindsight: the better tool was already in the codebase.
+
+Two consequences accepted deliberately. Awaiting `cookies()` opts the root layout into
+dynamic rendering, which costs nothing here — a per-user preference cannot be baked into
+static HTML and be correct, and every page fetches its data client-side anyway, so there
+was no static shell worth keeping. And the cookie value is validated against the value
+map before it reaches the attribute (`isTheme`), because it is user-writable and lands
+inside `data-theme="…"`; the fallback is the default, never the raw string.
+
+The write stays on the client (`document.cookie`) rather than going through a server
+action: nothing on the server needs to react to the change, the attribute is already
+flipped by the time it runs, and the cookie exists only so the NEXT document request is
+correct. A round trip would make the toggle wait on the network to buy nothing.
 
 ## Fetching is imperative, with exactly one sanctioned effect per screen
 

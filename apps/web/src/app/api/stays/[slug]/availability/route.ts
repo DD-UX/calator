@@ -1,7 +1,3 @@
-import { BLOCKING_BOOKING_STATUS, toBlockedRanges } from '~/server/availability.helpers.ts';
-import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
-import { badRequest, notFound } from '~/server/response.helpers.ts';
-import { withRoute } from '~/server/route.helpers.ts';
 import { and, eq, gte, lte, or } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
@@ -9,6 +5,11 @@ import type { AvailabilityResponseType } from '@calator/schemas/api';
 import { blockedDates, bookings, stays } from '@calator/db/schema';
 import { AvailabilityQuerySchema } from '@calator/schemas/api';
 import { addDays, todayIso } from '@calator/schemas/date-range';
+
+import { BLOCKING_BOOKING_STATUS, toBlockedRanges } from '~/server/availability.helpers.ts';
+import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
+import { badRequest, notFound } from '~/server/response.helpers.ts';
+import { withRoute } from '~/server/route.helpers.ts';
 
 interface AvailabilityParamsType {
   slug: string;

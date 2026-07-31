@@ -47,6 +47,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --cache --cache-location .eslintcache",
     "test": "vitest run",
+    "//dev": "`turbo run dev` starts every workspace that HAS a dev task, and this one had none — so `pnpm dev` quietly started only the web app while the README and AGENTS.md both promised Storybook on :6006. Delegating rather than repeating `-p 6006` keeps the port declared once.",
+    "dev": "pnpm run storybook",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "//test:a11y": "axe over every story × both themes. Playwright lives here rather than in apps/e2e because the a11y sweep drives Storybook, not the app.",

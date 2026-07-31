@@ -583,3 +583,32 @@ handler was right: the seed blocks `2026-09-14 → 2026-09-16` on that stay, and
 had picked dates that collided with it. Checking the database before touching the code is
 what kept a correct 409 from being "fixed" into a bug. The assertion now abuts on the
 booking's other side, and a separate case covers the blocked range explicitly.
+
+## Release plumbing: one version, and a `dev` that starts what the docs promise
+
+`scripts/release.mjs` bumped the root manifest alone, so a tag said 0.2.0 above seven
+workspaces still saying 0.1.0 — a repo that could not answer "what version is this?".
+Nothing here is published, so those numbers exist purely to be read, which is exactly what
+disagreement costs. Every manifest now moves together, discovered from the `packages:`
+globs in `pnpm-workspace.yaml` rather than hardcoded, and the root is written last so a
+crash mid-loop cannot leave it claiming a version no workspace has. `--dry-run` prints the
+full list with each current version, so the bump is inspectable before it happens.
+
+This is safe to do bluntly only because every internal dependency is `workspace:*`: no
+range mentions a version, so no dependency block needs rewriting and the lockfile does not
+move. Should that become `workspace:^`, the script has to rewrite ranges too and the
+lockfile joins the release commit — noted here so the assumption is not silent.
+
+`packages/ui` had no `dev` task, so `turbo run dev` started the web app alone while both
+AGENTS.md and the README promised Storybook on :6006. It now delegates to its own
+`storybook` script rather than repeating `-p 6006`, so the port is declared once. Verified
+by running `pnpm dev`: :3000 and :6006 both answered 200.
+
+`pnpm setup` in AGENTS.md was a command that never existed — pnpm has a built-in `setup`
+that rewrites your shell profile, which is why the script is `db:setup`. The README already
+carried that warning; the rulebook did not.
+
+`pino-pretty` is out of the catalog, replaced by a comment saying why it must stay out.
+It had been catalogued as a dev transport and installed by nobody, which is how the
+`transport` option shipped and took down every route handler. `pnpm install --lockfile-only`
+after removing it reported no change, which confirms it was never resolved at all.

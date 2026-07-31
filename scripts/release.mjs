@@ -2,7 +2,7 @@
 
 /**
  * Cut a milestone release: derive the version from the commits, write the changelog
- * section, bump the root manifest, commit, tag.
+ * section, bump every workspace manifest, commit, tag.
  *
  *   node scripts/release.mjs --title "Foundation"        infer the bump, cut a release
  *   node scripts/release.mjs --as 0.2.0                  force the version
@@ -24,14 +24,68 @@
  * It reads commits, writes two files and tags. It never pushes — see AGENTS.md.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHANGELOG_PATH = join(REPO_ROOT, 'CHANGELOG.md');
 const MANIFEST_PATH = join(REPO_ROOT, 'package.json');
+const WORKSPACE_PATH = join(REPO_ROOT, 'pnpm-workspace.yaml');
 const REPO_URL = 'https://github.com/DD-UX/calator';
+
+/* -------------------------------------------------------------------------- */
+/* Workspaces                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Every manifest in the repo moves together, root included.
+ *
+ * The tag is a statement about the whole tree — there is one release, not eight — so a
+ * root that says 0.3.0 above seven workspaces still saying 0.1.0 is a repo that cannot
+ * answer "what version is this?". Nothing here is published, so the numbers exist purely
+ * to be read; letting them disagree costs the only thing they were for.
+ *
+ * Safe to do bluntly because every internal dependency is declared `workspace:*`: no
+ * range mentions a version, so no dependency block needs rewriting and the lockfile does
+ * not move. If that ever changes to `workspace:^`, this function has to rewrite ranges
+ * too — and the lockfile becomes part of the release commit.
+ */
+function workspaceGlobs() {
+  // A two-line targeted read rather than a YAML dependency: the only thing needed from
+  // this file is the `packages:` list, and it is a flat list of quoted globs. Anything
+  // more elaborate in that block should fail loudly here rather than be half-understood.
+  const lines = readFileSync(WORKSPACE_PATH, 'utf8').split('\n');
+  const start = lines.findIndex((line) => line.startsWith('packages:'));
+  if (start === -1) throw new Error('pnpm-workspace.yaml is missing its "packages:" list');
+
+  const globs = [];
+  for (const line of lines.slice(start + 1)) {
+    const match = /^\s+-\s+'(?<glob>[^']+)'\s*$/.exec(line);
+    if (match?.groups?.glob === undefined) break;
+    globs.push(match.groups.glob);
+  }
+
+  if (globs.length === 0) throw new Error('pnpm-workspace.yaml lists no package globs');
+  return globs;
+}
+
+function manifestPaths() {
+  const found = workspaceGlobs().flatMap((glob) =>
+    globSync(`${glob}/package.json`, { cwd: REPO_ROOT }).map((path) => join(REPO_ROOT, path)),
+  );
+
+  // Root last is deliberate: it is the manifest the version is READ from, so writing it
+  // first would make a crash mid-loop leave the root claiming a version no workspace has.
+  return [...found.sort(), MANIFEST_PATH];
+}
+
+/** Rewrites `version` in place, preserving key order and every other field. */
+function bumpManifest(path, version) {
+  const manifest = JSON.parse(readFileSync(path, 'utf8'));
+  writeFileSync(path, `${JSON.stringify({ ...manifest, version }, null, 2)}\n`);
+  return relative(REPO_ROOT, path);
+}
 
 /* -------------------------------------------------------------------------- */
 /* Shell                                                                       */
@@ -254,19 +308,24 @@ function main() {
     : CHANGELOG_PREAMBLE;
 
   const changelog = updateChangelog(existing, section);
-  const nextManifest = `${JSON.stringify({ ...manifest, version }, null, 2)}\n`;
+  const manifests = manifestPaths();
 
   if (options.dryRun) {
     console.log(`v${manifest.version} → v${version}  (${commits.length} commits)\n`);
     console.log(section.body);
-    console.log(`\n${section.compare}`);
+    console.log(`\n${section.compare}\n`);
+    console.log(`Manifests that would move (${manifests.length}):`);
+    for (const path of manifests) {
+      const current = JSON.parse(readFileSync(path, 'utf8')).version;
+      console.log(`  ${relative(REPO_ROOT, path)}  ${current} → ${version}`);
+    }
     return;
   }
 
   writeFileSync(CHANGELOG_PATH, changelog);
-  writeFileSync(MANIFEST_PATH, nextManifest);
+  const written = manifests.map((path) => bumpManifest(path, version));
 
-  git('add', 'CHANGELOG.md', 'package.json');
+  git('add', 'CHANGELOG.md', ...written);
   git('commit', '-m', `chore(release): v${version}`);
 
   const message = options.title ? `v${version} — ${options.title}` : `v${version}`;

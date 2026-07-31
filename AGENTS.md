@@ -68,7 +68,8 @@ it builds against the documented contract and flags the gap — it never reaches
 ## Commands
 
 ```bash
-pnpm setup                    # install + db migrate + deterministic seed (local file)
+pnpm db:setup                 # db migrate + deterministic seed (local file); run after `pnpm install`
+                              # NOT `pnpm setup` — that is a built-in that rewrites your shell profile
 pnpm dev                      # web (:3000) + storybook (:6006) via turbo
 pnpm --filter web dev         # Next.js only
 pnpm --filter ui storybook    # design system workbench

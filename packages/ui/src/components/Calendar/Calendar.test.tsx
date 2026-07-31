@@ -109,11 +109,80 @@ describe('Calendar', () => {
   });
 
   /**
+   * The regression guard for a bug this component has now shipped TWICE: painting a state
+   * onto the element the library does not mark.
+   *
+   * react-day-picker v10 puts day state on the `<td>` CELL — `data-selected="true"`,
+   * `data-disabled="true"`, `data-today="true"` — and puts none of it on the `<button>`
+   * inside. Both bugs were the same shape: styling hung off a variant (`aria-selected:`,
+   * then `aria-disabled:`) that matched nothing, so the component type-checked, linted,
+   * passed its whole suite, and rendered a selected date identical to an unselected one.
+   * Only a human looking at it caught it.
+   *
+   * What makes this test a guard rather than a restatement is that it never mentions a
+   * colour. It asserts the ROUTING — the element the library marks is the element our
+   * class lands on — which is the fact that was false. Restyle selection however you like;
+   * move it back onto the button and this goes red.
+   */
+  it('paints selection onto the element that carries the selection state', () => {
+    render(
+      <Calendar
+        mode="single"
+        defaultMonth={JANUARY_2025}
+        selected={new Date(2025, 0, 20)}
+        classNames={{ selected: 'probe-selected' }}
+      />,
+    );
+
+    const marked = document.querySelector('[data-selected="true"]');
+    expect(marked).toBeInTheDocument();
+    expect(marked).toHaveClass('probe-selected');
+    // Named explicitly, because "some element got the class" is the weaker claim that the
+    // broken version could also have satisfied: it is the CELL that is marked, and the
+    // button inside it is not.
+    expect(marked?.tagName).toBe('TD');
+    expect(screen.getByRole('button', { name: /january 20th, 2025/i })).not.toHaveClass(
+      'probe-selected',
+    );
+  });
+
+  /**
+   * An OUTSIDE day that gets selected must not stay muted.
+   *
+   * The 28th of the previous month sits in this month's first row and is a real, clickable
+   * day — and for the first days of a month it is where "today" lives, which is how a user
+   * found this: picking it filled the cell accent and left the numeral grey on top of it.
+   * Cause was a specificity tie, not a routing miss: `outside`'s `text-ink-subtle` and
+   * `selected`'s `text-accent-contrast` are both (0,1,0), so Tailwind's emission order broke
+   * the tie. (NOT a `cn()`/tailwind-merge problem — react-day-picker joins these slot strings
+   * itself and the merged list never passes through `cn()`.)
+   *
+   * jsdom computes no cascade, so a unit test cannot read the colour that actually won; the
+   * pixel proof is the a11y sweep and the browser pass. What IS checkable here, and what was
+   * false before, is that the muting rule is CONDITIONAL — `not-data-selected:` compiles to
+   * `&:not([data-selected])`, so it stops matching instead of competing. Go back to an
+   * unconditional `text-*` on this slot and the tie comes back; this goes red first.
+   */
+  it('does not mute an outside day once it is selected', () => {
+    render(
+      <Calendar mode="single" defaultMonth={JANUARY_2025} selected={new Date(2024, 11, 29)} />,
+    );
+
+    const cell = document.querySelector('td[data-outside][data-selected="true"]');
+    expect(cell).toBeInTheDocument();
+    expect(cell).toHaveClass('not-data-selected:text-ink-subtle');
+    // The naked utility is what tied with `selected`; its absence is the actual fix.
+    expect(cell).not.toHaveClass('text-ink-subtle');
+  });
+
+  /**
    * Half-open range semantics, asserted rather than described in a comment.
    *
-   * `[checkIn, checkOut)` means the `to` day is the day you LEAVE — not a booked night —
-   * so the component styles it distinctly from the nights in between. That distinction is
-   * carried entirely by the `range_start` / `range_middle` / `range_end` class slots:
+   * `[checkIn, checkOut)` means the `to` day is the day you LEAVE — not a booked night.
+   * Both ENDPOINTS are painted alike (they are the two dates the user chose); what sets
+   * the checkout day apart from a booked night is that it is an endpoint at all, and the
+   * night count beside the grid. That distinction is carried entirely by the
+   * `range_start` / `range_middle` / `range_end` class slots:
    * react-day-picker v10 marks EVERY day in a range with the same `data-selected="true"`
    * and exposes no `data-range-*` attributes, so the DOM alone cannot tell the checkout
    * day from a booked night — only the class slots can.

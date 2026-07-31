@@ -15,11 +15,12 @@ import { cn } from '../../lib/cn.ts';
  * else.
  *
  * HALF-OPEN RANGE SEMANTICS:
- * The domain uses half-open ranges `[checkIn, checkOut)` — the checkout day
- * is the day you leave and is NOT a booked night. This is reflected in how
- * the range end is rendered/labeled: the range-end day is visually distinct
- * from the range-middle days, signaling that it is the first day NOT included
- * in the booking.
+ * The domain uses half-open ranges `[checkIn, checkOut)` — the checkout day is
+ * the day you leave and is NOT a booked night. Both ENDPOINTS are painted the
+ * same accent, because they are the two dates the user chose and both are live
+ * drag handles; the nights between them are the softer wash. The fact that the
+ * end is a boundary rather than a night is carried by the night count next to
+ * the grid, not by dimming a date the user deliberately picked.
  */
 
 export type CalendarProps = ComponentProps<typeof DayPicker>;
@@ -51,11 +52,24 @@ export function Calendar({
       className={cn('p-3', className)}
       classNames={{
         root: cn('bg-surface rounded-xl shadow-md'),
-        months: 'flex flex-col gap-4 sm:flex-row',
+        /**
+         * The nav is a SIBLING of the months in v10, not a child of the caption —
+         * react-day-picker's own stylesheet is what lifts it onto the header row, and
+         * this component deliberately imports no stylesheet so that nothing but our
+         * tokens can paint it. Skipping the sheet means also taking on the two rules
+         * it was doing for us: the months box becomes the positioning context, and
+         * the nav is pinned across the top of it. Without this the arrows drop out to
+         * their static position and float beside the grid.
+         *
+         * `justify-between` rather than a gap, so the arrows flank the centered month
+         * label — and keep flanking the whole component when `sm:flex-row` puts two
+         * months side by side.
+         */
+        months: 'relative flex flex-col gap-4 sm:flex-row',
         month: 'space-y-4',
-        month_caption: 'flex justify-center items-center pt-1 relative',
+        month_caption: 'flex h-8 items-center justify-center',
         caption_label: 'text-ink text-base font-semibold',
-        nav: 'flex items-center gap-1',
+        nav: 'absolute inset-x-0 top-0 flex h-8 items-center justify-between',
         button_previous: cn(
           'text-ink-muted hover:text-ink h-8 w-8 rounded-md p-0',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -70,12 +84,19 @@ export function Calendar({
         weekdays: 'flex',
         weekday: 'text-ink-muted w-9 text-xs font-medium',
         week: 'mt-2 flex w-full',
-        day: cn('relative h-9 w-9 p-0 text-center text-sm'),
+        // `group` so the button below can react to the CELL's state — see `selected`.
+        day: cn('group relative h-9 w-9 p-0 text-center text-sm'),
         day_button: cn(
           'text-ink h-9 w-9 rounded-md p-0 font-normal',
           'hover:bg-accent-soft',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          'aria-selected:bg-accent aria-selected:text-accent-contrast aria-selected:hover:bg-accent-hover',
+          // Selection is painted by the CELL, not here, so the button gets out of the
+          // way of it. `text-inherit` is what lets the cell's ink reach the number:
+          // an inherited color always loses to a declaration on the element itself,
+          // so leaving `text-ink` asserted would keep the glyph brown on teal. And
+          // hover goes transparent because the day is already selected — washing
+          // `accent-soft` over a filled cell only makes it look like it deselected.
+          'group-data-[selected=true]:text-inherit group-data-[selected=true]:hover:bg-transparent',
           // react-day-picker renders an unavailable day as a NATIVE `<button disabled>`,
           // and browsers still fire :hover on disabled elements — so without this override
           // a blocked date lights up under the pointer and reads as bookable.
@@ -87,23 +108,65 @@ export function Calendar({
           // is only to stop reacting.
           'disabled:cursor-not-allowed disabled:hover:bg-transparent',
         ),
+        /**
+         * Selection lives on the CELL because that is the only element v10 marks:
+         * `aria-selected="true"` and `data-selected="true"` land on the `<td>`, and
+         * the `<button>` inside gets neither. These rules used to sit on `day_button`
+         * behind `aria-selected:`, where they matched nothing at all — selecting a
+         * date changed the accessible name and not one pixel. Same shape of bug as
+         * the `aria-disabled:` one noted below; v10 moved day state onto the cell.
+         *
+         * The four keys below form a specificity ladder, because react-day-picker
+         * concatenates them onto one element and CSS source order between two
+         * utilities is not something to bet on:
+         *
+         *   `today`      (0,1,0) — a ring, so it never competes for background-color
+         *   `selected`   (0,1,0) — the fill
+         *   `range_*`    (0,2,0) — `aria-selected:` compiles to `&[aria-selected]`,
+         *                          which outranks the plain class and so reliably
+         *                          overrides the fill for the middle and the end
+         */
+        selected: 'bg-accent text-accent-contrast rounded-md',
         range_start: 'aria-selected:rounded-l-md aria-selected:rounded-r-none',
-        range_end: cn(
-          'aria-selected:rounded-r-md aria-selected:rounded-l-none',
-          // Range end is visually distinct: it is the first day NOT included in the booking
-          'aria-selected:bg-accent-soft aria-selected:text-accent',
-          'aria-selected:ring-2 aria-selected:ring-accent aria-selected:ring-inset',
-        ),
+        // BOTH endpoints carry the accent fill inherited from `selected` — the two dates
+        // the user actually chose are the two the eye should find, and making the end
+        // quieter than the start read as a weaker, half-committed selection. So the only
+        // thing this key does is square off the inner corner.
+        //
+        // The half-open `[checkIn, checkOut)` semantics are still communicated, just not
+        // by washing out the endpoint: the checkout day is a HANDLE, not a night, and the
+        // caption below the grid names it ("Aug 10 – Aug 17 · 7 nights"). Nights are the
+        // number the user reasons about, and the count says plainly that the 17th is not
+        // one of them. Color is for "you picked this"; the copy is for what it means.
+        range_end: 'aria-selected:rounded-r-md aria-selected:rounded-l-none',
         range_middle: cn(
           'aria-selected:bg-accent-soft aria-selected:text-accent',
           'aria-selected:rounded-none',
         ),
-        today: 'bg-surface-raised font-semibold',
+        // Today is a ring rather than a fill so that "this is today" and "you picked
+        // this" are two different channels. Two backgrounds would both be one class
+        // deep and would settle their fight by whichever Tailwind happened to emit
+        // last — and on the day the user books today, that fight decides whether the
+        // selection is visible at all.
+        today: 'ring-border rounded-md font-semibold ring-1 ring-inset',
         // De-emphasis is a COLOR here, never an opacity. `text-ink-muted opacity-50`
         // read as #b4aaa0 on linen — 2.19:1, a WCAG failure — because opacity blends
         // the glyph toward the background and drags contrast down with it. A date the
         // user can still read and still click has to stay legible while receding.
-        outside: 'text-ink-subtle',
+        //
+        // Gated on NOT being selected, and that gate is load-bearing. An outside day is
+        // still a real, clickable day — the 31st of last month sits in this month's first
+        // row, and it is exactly where "today" lives for the first days of a month. Plain
+        // `text-ink-subtle` is (0,1,0), the same weight as `selected`'s
+        // `text-accent-contrast`, so which one won came down to Tailwind's emission order:
+        // picking that day filled the cell teal and left the numeral muted grey on it.
+        //
+        // `not-data-selected:` compiles to `&:not([data-selected])`, so this rule simply
+        // stops matching once the day is chosen and `selected` is left as the only colour
+        // declaration. Deliberately NOT solved by raising `selected` up the ladder — that
+        // would force `range_middle` and `range_end` above it in turn, and a four-rung
+        // specificity ladder is a thing nobody can safely edit later.
+        outside: 'not-data-selected:text-ink-subtle',
         // Applied by react-day-picker to the day CELL only when that day is unavailable,
         // so the treatment is unconditional here — no `disabled:`/`aria-disabled:` variant
         // is needed, and the `aria-disabled:` one that used to be here matched nothing:

@@ -27,6 +27,8 @@ export const SingleSelection: Story = {
   },
 };
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
 export const RangeSelection: Story = {
   render: function RangeSelectionStory() {
     const [selected, setSelected] = useState<DateRange | undefined>({
@@ -34,19 +36,36 @@ export const RangeSelection: Story = {
       to: new Date(2026, 7, 17),
     });
 
+    // Half-open `[checkIn, checkOut)`: the difference IS the night count, with no `+ 1`.
+    const nights =
+      selected?.from && selected.to
+        ? Math.round((selected.to.getTime() - selected.from.getTime()) / MS_PER_DAY)
+        : 0;
+
     return (
       <div className="flex flex-col gap-4">
-        <Calendar mode="range" selected={selected} onSelect={setSelected} />
+        {/*
+          Pinned to the month the seeded range lives in. Without it the story opens on
+          today's month and the selection is off-screen — a range story that shows no
+          range, which is exactly how a broken selection went unnoticed once already.
+        */}
+        <Calendar
+          mode="range"
+          defaultMonth={new Date(2026, 7, 1)}
+          selected={selected}
+          onSelect={setSelected}
+        />
         {selected?.from && (
           <p className="text-ink-muted text-sm">
             {selected.to
-              ? `Selected range: ${selected.from.toLocaleDateString()} - ${selected.to.toLocaleDateString()}`
+              ? `${selected.from.toLocaleDateString()} – ${selected.to.toLocaleDateString()} · ${nights} ${nights === 1 ? 'night' : 'nights'}`
               : `Check-in: ${selected.from.toLocaleDateString()}`}
           </p>
         )}
         <p className="text-ink-muted max-w-sm text-xs">
-          The range end day (outlined in teal) is the checkout day — the first day NOT included in
-          the booking. This reflects the half-open range semantics `[checkIn, checkOut)`.
+          Both chosen dates carry the accent fill; the nights between them are the softer wash.
+          Ranges are half-open `[checkIn, checkOut)`, so the checkout day is a boundary rather than
+          a booked night — which is what the night count above says, and why it has no `+ 1`.
         </p>
       </div>
     );

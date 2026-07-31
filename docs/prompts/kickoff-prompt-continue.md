@@ -27,6 +27,20 @@ typed API client per AGENTS.md — the only client-side `fetch`, relative `/api`
 5. **Ratings are integers 1–5, at every layer, no exceptions:** the schema (`z.number().int().min(1).max(5)`) and the DB CHECK constraint already enforce it — the UI must agree: the StarRating input can only produce whole stars (1–5, no halves, no zero), the review form validates the same schema the endpoint parses, and the API rejects anything else with a 400. The one deliberate carve-out: a stay's `avg_rating` is an AGGREGATE — decimal by nature, displayed with one decimal and labelled as an average (e.g. "4.3 avg · 14 reviews") so it can never be mistaken for an individual rating. Do not "normalize" aggregates to integers, and do not let decimals leak into individual ratings.
 6. Fraunces via `next/font/google` (`opsz`, `latin` + `latin-ext`) → `--cal-font-display`; `data-theme` no-flash script; `<h1 lang="ro">`.
 
+## Composition spec — the welcome gate (`/`)
+
+Given mid-round; binding for the pages phase above.
+
+- Full-viewport centered column on `--cal-surface-page`; NO app header/footer chrome — the gate is the threshold, not the house. Only the ThemeToggle floats top-right, so the twin identity is discoverable from the very first screen.
+- Stack, top to bottom, generous vertical rhythm:
+  1. **Eyebrow** — the tagline as metadata style: uppercase, tracking-wide, `text-xs/sm`, `--cal-ink-muted`: `CLASSIC BY DAY · NEON BY NIGHT`.
+  2. **Headline** — `<h1 lang="ro">` in Fraunces, `text-5xl` (`6xl` at `lg:`), `--cal-ink`, tight leading. The wordmark IS the hero; the `ă` must render perfectly.
+  3. **Subtitle** — one sentence, `--cal-ink-muted`, `max-w-prose`: what this is and that checkout really works (e.g. "Twenty-four stays across six cities, with real availability and a checkout that can tell you your dates just went.").
+  4. **Maya** — avatar `size-16`, `ring-2` in `--cal-gold`, her name plus "Demo account · no sign-in required" in quiet metadata style beneath.
+  5. **CTA** — Button `lg`, teal, `PRESS` preset: "Continue as Maya Santos". The only saturated interactive element on the screen.
+- **Neon:** same composition; the glow shadows carry the mood — no extra animation. Both themes AA; verify with the visual pass at both viewports before calling it done.
+- **Motion:** one entrance only — the stack fades up ~10px once on load; reduced-motion → opacity only. Nothing loops.
+
 ## Final gate (once, at the end)
 
 E2E per AGENTS.md discipline (config deletes `CALATOR_*` vars; global setup migrates + seeds; production build, own port): happy path, unavailable-dates/409, flagged review, theme persistence, empty state, session lifecycle — desktop + mobile projects. Then the full ladder: `pnpm validate`, `pnpm test:e2e`, `pnpm test:a11y`, `pnpm build`, all green; strip every remaining `--pass-with-no-tests`.

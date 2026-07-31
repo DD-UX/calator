@@ -99,6 +99,8 @@ export function isApiError(error: unknown): error is ApiError {
  * code for the caller to branch on.
  */
 function statusToCode(status: number): ApiErrorCodeType {
+  if (status === 401) return API_ERROR_CODE.unauthorized;
+  if (status === 403) return API_ERROR_CODE.forbidden;
   if (status === 404) return API_ERROR_CODE.not_found;
   if (status === 409) return API_ERROR_CODE.conflict;
   if (status === 400 || status === 422) return API_ERROR_CODE.unprocessable;

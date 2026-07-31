@@ -59,6 +59,18 @@ describe('ApiError', () => {
     expect(error.issues?.fieldErrors?.checkIn).toEqual(['Dates conflict with an existing booking']);
   });
 
+  it('should map 401 to unauthorized', () => {
+    const error = ApiError.fromUnknownErrorResponse(401, 'Unauthorized');
+    expect(error.status).toBe(401);
+    expect(error.code).toBe('unauthorized');
+  });
+
+  it('should map 403 to forbidden', () => {
+    const error = ApiError.fromUnknownErrorResponse(403, 'Forbidden');
+    expect(error.status).toBe(403);
+    expect(error.code).toBe('forbidden');
+  });
+
   it('should synthesize a code from status when the body is not JSON', () => {
     const error = ApiError.fromUnknownErrorResponse(502, '<html>Bad Gateway</html>');
 

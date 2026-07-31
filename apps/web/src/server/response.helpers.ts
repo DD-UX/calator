@@ -70,6 +70,32 @@ export function unprocessable(message: string): NextResponse<ApiErrorType> {
 }
 
 /**
+ * 401 Unauthorized — no valid session. The caller must authenticate before accessing
+ * this resource.
+ */
+export function unauthorized(message: string): NextResponse<ApiErrorType> {
+  const body: ApiErrorType = {
+    error: message,
+    code: API_ERROR_CODE.unauthorized,
+  };
+
+  return NextResponse.json(body, { status: 401 });
+}
+
+/**
+ * 403 Forbidden — authenticated but not permitted. The caller has a valid session but
+ * lacks permission for this specific operation (not eligible to review, already reviewed).
+ */
+export function forbidden(message: string): NextResponse<ApiErrorType> {
+  const body: ApiErrorType = {
+    error: message,
+    code: API_ERROR_CODE.forbidden,
+  };
+
+  return NextResponse.json(body, { status: 403 });
+}
+
+/**
  * 500 Internal Server Error — something unexpected happened. The structured error is
  * logged before this is called; the client gets only a safe message.
  */

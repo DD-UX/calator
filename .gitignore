@@ -50,6 +50,10 @@ playwright/.cache/
 # --- agent working notes (session state, not repo history) ---
 handoff.md
 .claude/settings.local.json
+# The graphify knowledge graph: a derived index of this repo, rebuilt from the source it
+# describes. Committing it would mean a second copy of the codebase that silently rots
+# out of date — regenerate with `/graphify . --update` instead.
+graphify-out/
 
 # --- editors & OS ---
 .idea/

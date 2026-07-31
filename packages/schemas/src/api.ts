@@ -21,6 +21,8 @@ import { UserSchema } from './user.ts';
 
 export const API_ERROR_CODE = {
   bad_request: 'bad_request',
+  unauthorized: 'unauthorized',
+  forbidden: 'forbidden',
   not_found: 'not_found',
   conflict: 'conflict',
   unprocessable: 'unprocessable',

@@ -185,5 +185,23 @@ export { BookingSchema };
 export const MeResponseSchema = UserSchema;
 export type MeResponseType = z.infer<typeof MeResponseSchema>;
 
+/**
+ * `POST /api/session` answers with the user it just became, rather than `{ ok: true }`.
+ *
+ * The welcome gate renders that name and avatar, so returning the row removes the second
+ * round trip that a bare acknowledgement would force — and, more usefully, it makes the
+ * endpoint self-describing: whoever the demo enters as is visible in the response instead
+ * of being a server-side constant the client has to take on faith.
+ *
+ * There is no matching input schema on purpose. The request body is empty, because an
+ * endpoint that accepts the identity it is about to grant is auth with the lock left off.
+ */
+export const EnterSessionResponseSchema = UserSchema;
+export type EnterSessionResponseType = z.infer<typeof EnterSessionResponseSchema>;
+
+/** `DELETE /api/session` answers 204 — there is nothing to say beyond "done". */
+export const LeaveSessionResponseSchema = z.void();
+export type LeaveSessionResponseType = z.infer<typeof LeaveSessionResponseSchema>;
+
 export const HealthResponseSchema = z.object({ ok: z.literal(true) });
 export type HealthResponseType = z.infer<typeof HealthResponseSchema>;

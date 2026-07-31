@@ -7,9 +7,20 @@ import { WelcomeMain } from '~/features/welcome/components/WelcomeMain.tsx';
 import { hasSession } from '~/server/identity.helpers.ts';
 
 export const metadata: Metadata = {
-  // The bare subject — the root layout's `'%s · Călător'` template adds the brand, and
-  // spelling it out here would render it twice.
-  title: 'Welcome',
+  /**
+   * The brand is spelled out, because the template does NOT reach this page.
+   *
+   * `title.template` applies to CHILD segments of the layout that declares it, and `/` is
+   * not a child of the root — `app/page.tsx` and `app/layout.tsx` are the same segment.
+   * So the bare `'Welcome'` this used to carry shipped verbatim: the one screen whose
+   * entire job is to introduce the brand was the one tab in the app that never said it.
+   * Every other route is a real child and does get `'%s · Călător'`.
+   *
+   * Not simply omitted in favour of the layout's `default` (the full tagline): a tab that
+   * says what this screen IS reads better in a history list, and the gate is a screen, not
+   * the site.
+   */
+  title: 'Welcome · Călător',
   description: 'Your travel companion for demo bookings',
 };
 

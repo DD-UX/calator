@@ -50,8 +50,23 @@ export function ConfirmationDetails({ booking }: ConfirmationDetailsProps) {
         >
           <CheckCircle2 className="text-success size-12" strokeWidth={1.5} aria-hidden="true" />
           <h2 className="text-ink text-2xl font-bold">Booking confirmed</h2>
+          {/* The string literals are deliberate; do not "tidy" them back into JSX text.
+              Written the obvious way this sentence shipped as "…Art Hotelis confirmed":
+              the leading space of the text that FOLLOWS the stay name was dropped, leaving
+              three text nodes, "Your stay at ", "Metelkova Art Hotel", "is confirmed…".
+              The source bytes were correct (`od -c`), so re-reading the file could never
+              find it. Two things make this class of bug worth a comment rather than a
+              quiet edit: the space is lost between the source and the browser, so the
+              transform — not the author — decides whether a sentence is readable; and
+              Vitest's esbuild keeps the space where the app's SWC does not, so a colocated
+              unit test renders it correctly while the shipped page is wrong. Wrapping it in
+              a `<span>` did not help, and `{' '}` was normalized straight back out by
+              Prettier. Inside a string literal the space is a VALUE — no whitespace rule in
+              any transform is entitled to touch it, and no formatter will rewrite it. */}
           <p className="text-ink-muted text-sm">
-            Your stay at {booking.stay.name} is confirmed. Here&apos;s your confirmation code:
+            {'Your stay at '}
+            <span className="text-ink font-medium">{booking.stay.name}</span>
+            {' is confirmed. Here’s your confirmation code:'}
           </p>
           <ConfirmationCode code={booking.confirmationCode} />
         </FlexItem>

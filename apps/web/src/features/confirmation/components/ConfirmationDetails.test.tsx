@@ -128,6 +128,21 @@ describe('ConfirmationDetails', () => {
     expect(backLink).toHaveAttribute('href', '/stays');
   });
 
+  it('keeps a space between the stay name and the rest of the sentence', () => {
+    // WHY: this shipped as "Your stay at Alfama Tile Houseis confirmed." The source bytes
+    // were correct — the space after the JSX expression was lost downstream, so reading
+    // the file could never find it. The sentence is now built from an element and explicit
+    // text rather than from bare whitespace around an expression, and this asserts the
+    // rendered result instead of the source, because the rendered result is what broke.
+    render(<ConfirmationDetails booking={mockBooking} />);
+
+    const sentence = screen.getByText(/is confirmed\./);
+
+    // `toHaveTextContent` normalizes whitespace, which would paper over the very bug this
+    // exists to catch — a missing space normalizes to nothing. Read the string directly.
+    expect(sentence.textContent).toContain('Your stay at Alfama Tile House is confirmed.');
+  });
+
   it('provides a link to the stay details', () => {
     // WHY: The user might want to view the stay they just booked — reviews, amenities,
     // location. The confirmation should link to it, not make them search for it again.

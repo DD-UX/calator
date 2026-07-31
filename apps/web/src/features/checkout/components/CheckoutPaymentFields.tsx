@@ -51,7 +51,6 @@ export function CheckoutPaymentFields({ register, errors, disabled }: CheckoutPa
           disabled={disabled}
           placeholder="MM/YY"
           autoComplete="cc-exp"
-          className="flex-1"
           {...(errors.cardExpiry?.message && { error: errors.cardExpiry.message })}
         />
         <Input
@@ -60,7 +59,6 @@ export function CheckoutPaymentFields({ register, errors, disabled }: CheckoutPa
           disabled={disabled}
           placeholder="123"
           autoComplete="cc-csc"
-          className="flex-1"
           {...(errors.cardCvc?.message && { error: errors.cardCvc.message })}
         />
       </FlexItem>

@@ -121,7 +121,6 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
               placeholder="Min"
               value={draftMinPrice}
               onChange={(e) => setDraftMinPrice(e.target.value)}
-              className="flex-1"
             />
             <Input
               aria-label="Maximum price"
@@ -129,7 +128,6 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
               placeholder="Max"
               value={draftMaxPrice}
               onChange={(e) => setDraftMaxPrice(e.target.value)}
-              className="flex-1"
             />
           </FlexItem>
         </FlexItem>
@@ -211,7 +209,6 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
                 placeholder="Min"
                 value={draftMinPrice}
                 onChange={(e) => setDraftMinPrice(e.target.value)}
-                className="flex-1"
               />
               <Input
                 aria-label="Maximum price"
@@ -219,7 +216,6 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
                 placeholder="Max"
                 value={draftMaxPrice}
                 onChange={(e) => setDraftMaxPrice(e.target.value)}
-                className="flex-1"
               />
             </FlexItem>
           </FlexItem>

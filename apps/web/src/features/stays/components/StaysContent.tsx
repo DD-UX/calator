@@ -1,0 +1,205 @@
+'use client';
+
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback } from 'react';
+
+import type { StaysQueryType } from '@calator/schemas/api';
+import type { StaySortType } from '@calator/schemas/constants';
+import { getStays } from '@calator/sdk/stays';
+import { Button } from '@calator/ui/components/Button';
+import { FlexItem } from '@calator/ui/components/FlexItem';
+
+import { StateEmpty } from '~/features/common/components/StateEmpty.tsx';
+import { StateError } from '~/features/common/components/StateError.tsx';
+import {
+  parseStaysQuery,
+  readTripParams,
+  staysQueryToSearchParams,
+} from '~/features/common/helpers/search-params.helpers.ts';
+import { useAsyncResource } from '~/features/common/hooks/useAsyncResource.ts';
+import { useInitialLoad } from '~/features/common/hooks/useInitialLoad.ts';
+
+import { StaysFilterSheet } from './StaysFilterSheet.tsx';
+import { StaysGrid } from './StaysGrid.tsx';
+import { StaysGridSkeleton } from './StaysGridSkeleton.tsx';
+import { StaysPagination } from './StaysPagination.tsx';
+import { StaysSearchInput } from './StaysSearchInput.tsx';
+import { StaysSortSelect } from './StaysSortSelect.tsx';
+
+/**
+ * The stays search page content — text search, filters, sort, pagination.
+ *
+ * URL STATE IS THE SOURCE OF TRUTH: applied filter/sort/search state lives in the URL,
+ * so a search is shareable and the back button restores it. Only APPLIED state reaches
+ * the URL — the filter panel holds draft edits locally until Apply is pressed.
+ *
+ * TEXT SEARCH: debounced (~300ms) and written directly to the URL once typing pauses.
+ * It is still "applied" state, just applied on a timer instead of on a button press.
+ *
+ * IMPERATIVE FETCH: `useAsyncResource` + `useInitialLoad` is the sanctioned pattern.
+ * The ONE `useEffect` is inside `useInitialLoad`, and it triggers the initial fetch
+ * only. Everything else — filter changes, pagination — calls `load()` imperatively.
+ */
+export function StaysContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // Parse applied state from URL.
+  const query = parseStaysQuery(searchParams);
+  const trip = readTripParams(searchParams);
+
+  // The fetch.
+  const resource = useAsyncResource((signal) => getStays(query, signal));
+
+  useInitialLoad(resource.load);
+
+  // Update the URL with new query state.
+  const updateQuery = useCallback(
+    (updates: Partial<StaysQueryType>) => {
+      const newQuery = { ...query, ...updates };
+      const newParams = staysQueryToSearchParams(newQuery);
+      router.push(`/stays?${newParams.toString()}`);
+    },
+    [query, router],
+  );
+
+  // Refresh the results by calling load() directly.
+  const refresh = useCallback(() => {
+    void resource.load();
+  }, [resource]);
+
+  const handleSearch = useCallback(
+    (q: string) => {
+      updateQuery({ q: q || undefined, page: 1 });
+    },
+    [updateQuery],
+  );
+
+  const handleSortChange = useCallback(
+    (sort: StaySortType) => {
+      updateQuery({ sort, page: 1 });
+    },
+    [updateQuery],
+  );
+
+  const handleFilterApply = useCallback(
+    (filters: Pick<StaysQueryType, 'type' | 'city' | 'minPrice' | 'maxPrice' | 'guests'>) => {
+      updateQuery({ ...filters, page: 1 });
+    },
+    [updateQuery],
+  );
+
+  const handleFilterClear = useCallback(() => {
+    updateQuery({
+      q: undefined,
+      type: undefined,
+      city: undefined,
+      minPrice: undefined,
+      maxPrice: undefined,
+      guests: undefined,
+      page: 1,
+    });
+  }, [updateQuery]);
+
+  const handlePageChange = useCallback(
+    (page: number) => {
+      updateQuery({ page });
+    },
+    [updateQuery],
+  );
+
+  const stays = resource.data?.items ?? [];
+  const total = resource.data?.total ?? 0;
+  const isReady = !resource.isFirstLoad && !resource.error;
+
+  return (
+    <FlexItem direction="col" gap="lg" className="container mx-auto px-4 py-8">
+      {/*
+       * THE CHROME RENDERS ONCE, ABOVE THE SWITCH. Search, filters and sort are the way
+       * OUT of an empty result set or a failed request, so they cannot be inside the
+       * branch that the failure replaces. Only the results region below reacts to state.
+       */}
+      <FlexItem direction="col" gap="md">
+        <h2 className="text-ink text-2xl font-semibold">Search Stays</h2>
+        <StaysSearchInput value={query.q ?? ''} onSearch={handleSearch} />
+      </FlexItem>
+
+      <FlexItem gap="lg" align="start">
+        <StaysFilterSheet
+          filters={{
+            type: query.type,
+            city: query.city,
+            minPrice: query.minPrice,
+            maxPrice: query.maxPrice,
+            guests: query.guests,
+          }}
+          onApply={handleFilterApply}
+          onClear={handleFilterClear}
+        />
+
+        <FlexItem direction="col" gap="md" grow>
+          <FlexItem align="center" className="flex-wrap gap-4">
+            {resource.isFirstLoad && <p className="text-ink-muted text-sm">Loading stays…</p>}
+            {isReady && (
+              <p className="text-ink-muted text-sm">
+                {total} {total === 1 ? 'stay' : 'stays'} found
+              </p>
+            )}
+
+            {/*
+             * `ml-auto` on the select rather than `justify-between` on the row: the count
+             * is absent while loading and on error, and an empty element rendered purely
+             * to hold the other side of a `between` is markup that exists to be nothing.
+             */}
+            <StaysSortSelect
+              value={query.sort}
+              onValueChange={handleSortChange}
+              className="w-full sm:ml-auto sm:w-64"
+            />
+          </FlexItem>
+
+          {resource.isFirstLoad && <StaysGridSkeleton />}
+
+          {resource.error && <StateError error={resource.error} onRetry={refresh} />}
+
+          {/*
+           * REFRESHING: the previous grid stays on screen, dimmed, with an inline pending
+           * line. Replacing results already being read with a skeleton is a worse answer
+           * than showing them slightly stale for a moment.
+           */}
+          {isReady && resource.isRefreshing && (
+            <p className="text-ink-muted text-sm">Updating results…</p>
+          )}
+
+          {isReady && stays.length === 0 && (
+            <StateEmpty
+              title="No stays found"
+              description="Try adjusting your filters or search terms."
+              action={
+                <Button variant="secondary" onClick={handleFilterClear}>
+                  Clear all filters
+                </Button>
+              }
+            />
+          )}
+
+          {isReady && stays.length > 0 && (
+            <>
+              <StaysGrid
+                stays={stays}
+                trip={trip}
+                className={resource.isRefreshing ? 'opacity-60' : ''}
+              />
+              <StaysPagination
+                page={query.page}
+                pageSize={query.pageSize}
+                total={total}
+                onPageChange={handlePageChange}
+              />
+            </>
+          )}
+        </FlexItem>
+      </FlexItem>
+    </FlexItem>
+  );
+}

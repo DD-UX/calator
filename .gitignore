@@ -16,7 +16,11 @@ coverage/
 tmp/
 
 # --- database (never commit the local world; `pnpm setup` regenerates it) ---
-db/
+# Leading slash: anchored to the repo root, and deliberately so. Unanchored, `db/`
+# matches a directory named `db` at ANY depth — which silently swallowed the whole
+# `packages/db` workspace, lockfile entry and all, until someone noticed the tables
+# were missing from a clone.
+/db/
 *.db
 *.db-shm
 *.db-wal

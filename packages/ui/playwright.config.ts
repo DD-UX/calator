@@ -4,7 +4,10 @@ export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 2 : 0,
+  // No retries, on CI or off it. An axe violation is deterministic — the same markup
+  // fails the same rule every time — so a retry only spends three times as long
+  // arriving at the identical report.
+  retries: 0,
   workers: process.env.CI ? 1 : undefined,
   reporter: 'list',
   use: {

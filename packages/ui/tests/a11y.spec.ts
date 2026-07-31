@@ -1,72 +1,85 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 /**
- * A11y sweep — axe over every story × both themes.
+ * The design system's accessibility as a command with an exit code, rather than a claim
+ * in a comment: axe over every story, in both themes, failing on any WCAG A/AA violation.
  *
- * Storybook's index.json enumerates all stories; we fetch it, visit each one in
- * both themes, run axe, and fail on any WCAG A/AA violation. The output names the
- * story, the theme, the rule, and the offending selector so a failure is actionable.
+ * Both themes are swept because they are different palettes over the same markup — a
+ * contrast regression in neon is invisible to a classic-only run, and neon is the half
+ * with glows and near-black surfaces, so it is the half more likely to drift.
  */
 
-interface StoryIndexEntry {
+/** `index.json` also carries `docs` entries, which are pages about stories, not stories. */
+interface StoryIndexEntryType {
   id: string;
   title: string;
   name: string;
-  importPath: string;
+  type: 'story' | 'docs';
 }
 
-interface StoryIndex {
+interface StoryIndexType {
   v: number;
-  entries: Record<string, StoryIndexEntry>;
+  entries: Record<string, StoryIndexEntryType>;
+}
+
+interface ViolationType {
+  story: string;
+  theme: string;
+  rule: string;
+  impact: string;
+  help: string;
+  targets: string;
 }
 
 const THEMES = ['classic', 'neon'] as const;
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-test.describe('Accessibility', () => {
-  let storyIndex: StoryIndex;
+for (const theme of THEMES) {
+  test(`every story passes axe in the ${theme} theme`, async ({ page, request }) => {
+    const index: StoryIndexType = await (await request.get('/index.json')).json();
+    const stories = Object.values(index.entries).filter((entry) => entry.type === 'story');
 
-  test.beforeAll(async ({ request }) => {
-    const response = await request.get('/index.json');
-    storyIndex = await response.json();
+    expect(
+      stories.length,
+      'Storybook reported no stories — the sweep would pass vacuously',
+    ).toBeGreaterThan(0);
+
+    // Violations are COLLECTED, not thrown on. Failing at the first bad story turns one
+    // run into as many runs as there are problems; the repo's gate philosophy is that a
+    // single run tells you everything that is wrong.
+    const found: ViolationType[] = [];
+
+    for (const story of stories) {
+      await page.goto(`/iframe.html?globals=theme:${theme}&id=${story.id}&viewMode=story`);
+      await page.locator('#storybook-root').waitFor({ state: 'attached' });
+
+      const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+
+      for (const violation of violations) {
+        found.push({
+          story: `${story.title} / ${story.name}`,
+          theme,
+          rule: violation.id,
+          impact: violation.impact ?? 'unknown',
+          help: violation.help,
+          targets: violation.nodes.map((node) => node.target.join(' > ')).join(', '),
+        });
+      }
+    }
+
+    const report = found
+      .map(
+        (violation) =>
+          `  ${violation.story} [${violation.theme}]\n` +
+          `    ${violation.rule} (${violation.impact}) — ${violation.help}\n` +
+          `    ${violation.targets}`,
+      )
+      .join('\n\n');
+
+    expect(
+      found,
+      `${found.length} accessibility violation(s) across ${stories.length} stories:\n\n${report}\n`,
+    ).toEqual([]);
   });
-
-  for (const theme of THEMES) {
-    test.describe(`Theme: ${theme}`, () => {
-      test.beforeEach(async ({ page }) => {
-        await page.goto(`/?globals=theme:${theme}`);
-      });
-
-      test(`all stories pass axe in ${theme} theme`, async ({ page }) => {
-        const entries = Object.values(storyIndex.entries);
-
-        for (const entry of entries) {
-          const storyUrl = `/iframe.html?globals=theme:${theme}&id=${entry.id}&viewMode=story`;
-
-          await page.goto(storyUrl);
-
-          await page.waitForLoadState('networkidle');
-
-          const accessibilityScanResults = await new AxeBuilder({ page })
-            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-            .analyze();
-
-          const violations = accessibilityScanResults.violations;
-
-          if (violations.length > 0) {
-            const violationReport = violations
-              .map((violation) => {
-                const targets = violation.nodes.map((node) => node.target.join(' > ')).join(', ');
-                return `  - ${violation.id} (${violation.impact}): ${violation.description}\n    Selectors: ${targets}`;
-              })
-              .join('\n');
-
-            throw new Error(
-              `Story: ${entry.title} / ${entry.name}\nTheme: ${theme}\n\n${violationReport}`,
-            );
-          }
-        }
-      });
-    });
-  }
-});
+}

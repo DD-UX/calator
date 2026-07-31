@@ -1,34 +1,33 @@
-import type { DecoratorFunction } from '@storybook/csf';
-import type { Preview, ReactRenderer } from '@storybook/react';
-import { useEffect } from 'react';
+import type { Preview, StoryContext, StoryFn } from '@storybook/react-vite';
 
 import '../src/theme.css';
 
 /**
- * Theme decorator — wraps every story in a [data-theme] container and re-renders
- * when the global theme toolbar changes.
+ * Themes are applied by wrapping the story in a `[data-theme]` element rather than by
+ * writing the attribute onto `document.documentElement` in an effect. The token sheet's
+ * selectors are attribute selectors, not `:root` selectors, so both work — but the
+ * wrapper needs no hook, leaves no global state behind between stories, and lets the
+ * a11y sweep scan exactly the subtree it is judging.
  *
- * The decorator reads the theme from the story's global context and applies it to
- * the preview root, so the token sheet's [data-theme] selectors resolve correctly.
+ * The theme comes from globals rather than from an arg so the sweep can drive it over
+ * the URL (`?globals=theme:neon`) instead of needing a duplicate story per theme.
  */
-function ThemeDecorator(
-  Story: ReactRenderer['storyFn'],
-  context: Parameters<DecoratorFunction<ReactRenderer>>[1],
-) {
-  const theme = context.globals.theme || 'classic';
+function ThemeDecorator(Story: StoryFn, context: StoryContext) {
+  const theme = context.globals['theme'] === 'neon' ? 'neon' : 'classic';
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
-
-  return <Story />;
+  return (
+    <div data-theme={theme} className="bg-surface-page text-ink min-h-screen p-6">
+      <Story />
+    </div>
+  );
 }
 
 const preview: Preview = {
   decorators: [ThemeDecorator],
+  initialGlobals: { theme: 'classic' },
   globalTypes: {
     theme: {
-      description: 'Theme toggle',
+      description: 'Classic by day, neon by night',
       toolbar: {
         title: 'Theme',
         icon: 'paintbrush',
@@ -41,12 +40,7 @@ const preview: Preview = {
     },
   },
   parameters: {
-    controls: {
-      matchers: {
-        color: /(background|color)$/i,
-        date: /Date$/i,
-      },
-    },
+    controls: { matchers: { color: /(background|color)$/i, date: /Date$/i } },
   },
 };
 

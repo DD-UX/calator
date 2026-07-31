@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import type { ZodError } from 'zod';
+import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { API_ERROR_CODE } from '@calator/schemas/api';

@@ -60,7 +60,19 @@ catalog:
 
   # --- testing ---
   vitest: ^4.1.10
+  '@testing-library/react': ^16.3.0
   '@playwright/test': ^1.62.1
+  '@axe-core/playwright': ^4.11.1
+  vite: ^6.3.2
+  jsdom: ^26.0.0
+
+  # --- storybook ---
+  # Latest stable is 8.x; 9.0 is in alpha
+  storybook: ^8.6.18
+  '@storybook/addon-essentials': ^8.6.18
+  '@storybook/addon-a11y': ^8.6.18
+  '@storybook/react': ^8.6.18
+  '@storybook/react-vite': ^8.6.18
 
 minimumReleaseAgeExclude:
   - '@playwright/test@1.62.1'

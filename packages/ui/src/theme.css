@@ -1,0 +1,228 @@
+@import 'tailwindcss';
+
+/**
+ * Călător Design Tokens
+ *
+ * THE COLOR GRAMMAR (the only colors that exist):
+ * - Teal acts (buttons, links, focus rings)
+ * - Gold informs (stars, price emphasis — never interactive)
+ * - The heart loves (favorite fill only)
+ * - Semantic colors judge (success, warning, danger)
+ * - Nothing else gets to be colorful
+ *
+ * Red-family colors never appear on any button except `destructive` — a warm-red
+ * primary reads as an error control.
+ */
+
+/**
+ * Classic Theme — warm, host-like, editorial
+ *
+ * DEPTH MODEL: Classic depth comes from the page/card lightness split plus
+ * brown-tinted shadows, NOT from borders. Linen surfaces over a deeper page
+ * background create hierarchy through color temperature and value, rather than
+ * through outlines.
+ *
+ * ACCENT RATIONALE: Pine-teal is deliberately far from the danger hue, so "book"
+ * and "broken" never share a color family. This distance prevents a user from
+ * learning "warm red = action" and then encountering red error states that look
+ * like they should be clickable.
+ */
+[data-theme='classic'] {
+  /* Surfaces */
+  --cal-surface-page: #f3ebde;
+  --cal-surface: #fdfaf5;
+  --cal-surface-raised: #f6efe4;
+  --cal-surface-sunken: #ece1d1;
+
+  /* Ink */
+  --cal-ink: #2e2318;
+  --cal-ink-muted: #6b5a4a;
+  --cal-ink-inverted: #fdfaf5;
+
+  /* Accent (actions ONLY) */
+  --cal-accent: #0f6b62;
+  --cal-accent-hover: #0a544d;
+  --cal-accent-contrast: #fffaf5;
+  --cal-accent-soft: #e2efe9;
+
+  /**
+   * GOLD — informational and decorative only, never interactive.
+   * Star ratings and price emphasis. A control that paints itself gold is a bug.
+   */
+  --cal-gold: #a97b2f;
+  --cal-gold-soft: #f3e5c9;
+
+  /**
+   * HEART — scoped to the favorite fill and nothing else.
+   * This rose hue exists for one job: the hearted state. No other surface may use it.
+   */
+  --cal-heart: #b23a48;
+
+  /* Borders */
+  --cal-border: #ded0bb;
+  --cal-border-subtle: #ece2d4;
+
+  /* Focus ring */
+  --cal-ring: #0f6b62;
+
+  /* Semantic colors */
+  --cal-success: #416b28;
+  --cal-warning: #8a5a12;
+  --cal-danger: #a8322f;
+
+  /* Radius scale */
+  --cal-radius-sm: 0.25rem;
+  --cal-radius-md: 0.375rem;
+  --cal-radius-lg: 0.5rem;
+  --cal-radius-xl: 0.75rem;
+  --cal-radius-2xl: 1rem;
+
+  /* Shadow scale — brown-tinted, layered for depth */
+  --cal-shadow-sm: 0 1px 2px 0 rgb(74 52 32 / 0.08);
+  --cal-shadow-md: 0 2px 4px -1px rgb(74 52 32 / 0.1), 0 1px 2px -1px rgb(74 52 32 / 0.06);
+  --cal-shadow-lg: 0 10px 15px -3px rgb(74 52 32 / 0.12), 0 4px 6px -4px rgb(74 52 32 / 0.08);
+  --cal-shadow-xl: 0 20px 25px -5px rgb(74 52 32 / 0.14), 0 8px 10px -6px rgb(74 52 32 / 0.08);
+
+  /* Scrim gradient — image-bottom overlay for text legibility */
+  --cal-scrim: linear-gradient(180deg, transparent 55%, rgb(46 35 24 / 0.55) 100%);
+
+  /* Display font — assigned by the app; the package declares the variable */
+  --cal-font-display: 'Fraunces', Georgia, serif;
+}
+
+/**
+ * Neon Theme — retro, electric, night-mode
+ *
+ * GLOW SHADOWS: Magenta/cyan glows create the neon aesthetic. Under
+ * `prefers-reduced-motion`, they fall back to plain dark shadows so the
+ * personality remains but the distraction is removed for users who need it.
+ *
+ * THE HEART IS THE ACCENT: In neon, the heart fill and the primary accent
+ * are the same magenta — that's the theme's signature move.
+ */
+[data-theme='neon'] {
+  /* Surfaces */
+  --cal-surface-page: #08091a;
+  --cal-surface: #0e1024;
+  --cal-surface-raised: #1a1d3a;
+  --cal-surface-sunken: #08091a;
+
+  /* Ink */
+  --cal-ink: #e8e6ff;
+  --cal-ink-muted: #9b97c5;
+  --cal-ink-inverted: #0e1024;
+
+  /* Accent (actions ONLY) */
+  --cal-accent: #ff0080;
+  --cal-accent-hover: #ff3399;
+  --cal-accent-contrast: #0e1024;
+  --cal-accent-soft: rgb(255 0 128 / 0.12);
+
+  /* Neon's second voice — cyan highlights */
+  --cal-accent-cyan: #00ffff;
+
+  /* Gold — informational and decorative only, never interactive */
+  --cal-gold: #f5c84c;
+  --cal-gold-soft: rgb(245 200 76 / 0.12);
+
+  /**
+   * HEART — in neon, the heart IS the accent.
+   * Same magenta as --cal-accent, scoped to the favorite fill.
+   */
+  --cal-heart: #ff0080;
+
+  /* Borders */
+  --cal-border: #2a2d4a;
+  --cal-border-subtle: #1f2238;
+
+  /* Focus ring */
+  --cal-ring: #ff0080;
+
+  /* Semantic colors */
+  --cal-success: #00ff88;
+  --cal-warning: #ffcc00;
+  --cal-danger: #ff1744;
+
+  /* Radius scale — same as classic */
+  --cal-radius-sm: 0.25rem;
+  --cal-radius-md: 0.375rem;
+  --cal-radius-lg: 0.5rem;
+  --cal-radius-xl: 0.75rem;
+  --cal-radius-2xl: 1rem;
+
+  /* Shadow scale — magenta/cyan glows with reduced-motion fallback */
+  --cal-shadow-sm: 0 0 8px rgb(255 0 128 / 0.3);
+  --cal-shadow-md: 0 0 12px rgb(255 0 128 / 0.4), 0 0 4px rgb(0 255 255 / 0.2);
+  --cal-shadow-lg: 0 0 20px rgb(255 0 128 / 0.5), 0 0 8px rgb(0 255 255 / 0.3);
+  --cal-shadow-xl: 0 0 24px rgb(255 0 128 / 0.5), 0 0 12px rgb(0 255 255 / 0.3);
+
+  /* Scrim gradient — same shape, near-black */
+  --cal-scrim: linear-gradient(180deg, transparent 55%, rgb(8 9 26 / 0.75) 100%);
+
+  /* Display font — assigned by the app */
+  --cal-font-display: 'Fraunces', Georgia, serif;
+}
+
+/**
+ * Reduced-motion fallback for neon shadows — glows become plain dark shadows
+ * so the personality remains but the distraction is removed.
+ */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='neon'] {
+    --cal-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+    --cal-shadow-md: 0 2px 4px -1px rgb(0 0 0 / 0.6), 0 1px 2px -1px rgb(0 0 0 / 0.4);
+    --cal-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.65), 0 4px 6px -4px rgb(0 0 0 / 0.5);
+    --cal-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.7), 0 8px 10px -6px rgb(0 0 0 / 0.5);
+  }
+}
+
+/**
+ * Wire tokens into Tailwind v4 utilities.
+ *
+ * @theme inline allows theme switching via [data-theme] without a rebuild.
+ * Reference: https://tailwindcss.com/docs/v4-beta#theme-blocks
+ */
+@theme inline {
+  /* Color tokens */
+  --color-surface-page: var(--cal-surface-page);
+  --color-surface: var(--cal-surface);
+  --color-surface-raised: var(--cal-surface-raised);
+  --color-surface-sunken: var(--cal-surface-sunken);
+
+  --color-ink: var(--cal-ink);
+  --color-ink-muted: var(--cal-ink-muted);
+  --color-ink-inverted: var(--cal-ink-inverted);
+
+  --color-accent: var(--cal-accent);
+  --color-accent-hover: var(--cal-accent-hover);
+  --color-accent-contrast: var(--cal-accent-contrast);
+  --color-accent-soft: var(--cal-accent-soft);
+  --color-accent-cyan: var(--cal-accent-cyan);
+
+  --color-gold: var(--cal-gold);
+  --color-gold-soft: var(--cal-gold-soft);
+
+  --color-heart: var(--cal-heart);
+
+  --color-border: var(--cal-border);
+  --color-border-subtle: var(--cal-border-subtle);
+
+  --color-ring: var(--cal-ring);
+
+  --color-success: var(--cal-success);
+  --color-warning: var(--cal-warning);
+  --color-danger: var(--cal-danger);
+
+  /* Radius scale */
+  --radius-sm: var(--cal-radius-sm);
+  --radius-md: var(--cal-radius-md);
+  --radius-lg: var(--cal-radius-lg);
+  --radius-xl: var(--cal-radius-xl);
+  --radius-2xl: var(--cal-radius-2xl);
+
+  /* Shadow scale */
+  --shadow-sm: var(--cal-shadow-sm);
+  --shadow-md: var(--cal-shadow-md);
+  --shadow-lg: var(--cal-shadow-lg);
+  --shadow-xl: var(--cal-shadow-xl);
+}

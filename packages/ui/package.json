@@ -6,8 +6,9 @@
   "description": "Design system: --cal-* tokens (classic + neon), shadcn-based primitives, motion vocabulary, Storybook.",
   "exports": {
     "./theme.css": "./src/theme.css",
-    "./*": "./src/*.ts",
-    "./components/*": "./src/components/*.tsx"
+    "./lib/*": "./src/lib/*.ts",
+    "./hooks/*": "./src/hooks/*.ts",
+    "./components/*": "./src/components/*/*.tsx"
   },
   "dependencies": {
     "clsx": "catalog:",
@@ -19,20 +20,31 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:",
     "@calator/config": "workspace:*",
     "@playwright/test": "catalog:",
+    "@storybook/addon-a11y": "catalog:",
+    "@storybook/addon-essentials": "catalog:",
+    "@storybook/react": "catalog:",
+    "@storybook/react-vite": "catalog:",
+    "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "eslint": "catalog:",
+    "jsdom": "catalog:",
+    "storybook": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --cache --cache-location .eslintcache",
     "test": "vitest run --passWithNoTests",
-    "//test:a11y": "axe over every story × both themes. Playwright lives here rather than in apps/e2e because the a11y sweep drives Storybook, not the app. Same REMOVE note as apps/e2e applies to the flag.",
-    "test:a11y": "playwright test --pass-with-no-tests"
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build",
+    "//test:a11y": "axe over every story × both themes. Playwright lives here rather than in apps/e2e because the a11y sweep drives Storybook, not the app.",
+    "test:a11y": "playwright test"
   }
 }

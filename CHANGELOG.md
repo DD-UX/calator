@@ -12,6 +12,12 @@ when a phase lands and the full gate is green.
 
 ## [0.1.0] — 2026-07-31 — Foundation
 
+The monorepo and the rules it runs by: pnpm workspaces with a version catalog, Turbo,
+Next 16 on the App Router, and shared Prettier/ESLint/TypeScript configs in
+`packages/config`. `scripts/validate.sh` is the single definition of green — the same
+script backs `pnpm validate`, the agent's `Stop` hook and CI's `verify` job, so the
+three cannot drift apart. No product code yet.
+
 ### Internal
 
 - add a conventional-commit release process (`f7715e7`)

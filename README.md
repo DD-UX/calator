@@ -48,6 +48,9 @@ pnpm db:generate             # drizzle-kit: diff schema → new migration
 pnpm db:migrate / db:seed    # local file DB — these read NO env files
 pnpm db:reset                # drop, migrate, seed
 pnpm db:studio               # inspect data
+
+pnpm release:dry             # preview the next version and its changelog section
+pnpm release -- --title "…"  # cut the milestone: changelog, version bump, tag
 ```
 
 ---
@@ -114,10 +117,16 @@ _TODO — structured logging (pino) lands with the API._
 
 ## Release & deploy
 
-_TODO — conventional commits, GitHub Actions, Vercel + Turso runbook._
+Commits are [Conventional Commits](https://www.conventionalcommits.org). Versions mark
+**milestones, not pushes** — a phase lands, the gate is green, and `pnpm release` reads
+the commits since the last tag, writes the [`CHANGELOG.md`](./CHANGELOG.md) section,
+bumps the version and cuts an annotated tag. `scripts/release.mjs` is ~200 lines and
+never pushes; see [decisions](./docs/decisions.md#releases) for why not `semantic-release`.
 
 CI runs three independent jobs so one push reports everything that is wrong: `verify`
 (format → typecheck → lint → unit → build), `e2e`, and `a11y`.
+
+_TODO — Vercel + Turso deploy runbook._
 
 ---
 

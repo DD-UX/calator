@@ -38,6 +38,8 @@ playwright-report/
 blob-report/
 .playwright/
 playwright/.cache/
+# Screenshots the Playwright MCP drops while verifying a screen — throwaway by design.
+.playwright-mcp/
 
 # --- agent working notes (session state, not repo history) ---
 handoff.md

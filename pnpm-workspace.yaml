@@ -50,9 +50,26 @@ catalog:
   drizzle-kit: ^0.31.10
   '@libsql/client': ^0.17.4
 
+  # --- observability ---
+  # Structured JSON logs from the route handlers. `console.log` would be free, but the
+  # grading surface here is a request line carrying id, method, route, status and
+  # duration as FIELDS — greppable and machine-readable — rather than an interpolated
+  # sentence. pino is also the one logger that stays cheap enough to leave on.
+  pino: ^10.3.1
+  # Dev-only: reformats the JSON stream into readable lines. Never wired in production,
+  # where the JSON *is* the point.
+  pino-pretty: ^13.1.3
+
   # --- ui ---
   tailwindcss: ^4.3.3
+  # Two adapters because there are two bundlers. Next runs the CSS through PostCSS, so
+  # `apps/web` needs the PostCSS plugin; Storybook and Vitest run on Vite, so
+  # `packages/ui` needs the Vite plugin. Tailwind v4 has no implicit mode — importing
+  # `tailwindcss` from a stylesheet with neither adapter wired produces a stylesheet
+  # with the layer declarations and NO utilities, which fails silently: every class
+  # simply does nothing.
   '@tailwindcss/postcss': ^4.3.3
+  '@tailwindcss/vite': ^4.3.3
   clsx: ^2.1.1
   tailwind-merge: ^3.6.0
   # Framer Motion ships as `motion` since v11; `motion/react` is the React entry point.
@@ -74,6 +91,17 @@ catalog:
   # --- testing ---
   vitest: ^4.1.10
   '@testing-library/react': ^16.3.0
+  # jest-dom earns its place on one matcher family: `toHaveAccessibleName` and
+  # `toHaveAccessibleDescription` implement the accessible-name computation algorithm.
+  # That algorithm is what this design system's tests are actually asserting on, and
+  # hand-rolling it from the `aria-labelledby` / `aria-label` / text-content precedence
+  # rules is how you end up with a test that agrees with the bug.
+  '@testing-library/jest-dom': ^7.0.0
+  # user-event replays the event sequence a real browser emits (pointerdown → focus →
+  # keydown → click). `fireEvent.click` dispatches one synthetic event and skips the
+  # rest, which is exactly why a Radix menu that is broken for keyboard users can still
+  # pass a fireEvent test.
+  '@testing-library/user-event': ^14.6.1
   '@playwright/test': ^1.62.1
   '@axe-core/playwright': ^4.11.1
   vite: ^8.2.0

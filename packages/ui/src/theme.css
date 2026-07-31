@@ -245,6 +245,17 @@
   --color-warning: var(--cal-warning);
   --color-danger: var(--cal-danger);
 
+  /*
+   * Display family.
+   *
+   * The token existed from the start but was never wired into a utility, so the one
+   * place it is meant to show — the brand mark — had no way to ask for it short of an
+   * inline `style`, which is the hole a token-only kit exists to close. `--cal-font-display`
+   * is redeclared by `next/font` on the app's body, so `font-display` resolves to the
+   * subsetted, self-hosted Fraunces there and to the Georgia fallback in Storybook.
+   */
+  --font-display: var(--cal-font-display);
+
   /* Radius scale */
   --radius-sm: var(--cal-radius-sm);
   --radius-md: var(--cal-radius-md);

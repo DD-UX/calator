@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "description": "Design system: --cal-* tokens (classic + neon), shadcn-based primitives, motion vocabulary, Storybook.",
+  "//exports": "`./components/motion` is listed explicitly because the `./components/*` pattern encodes the kit's one naming convention — a component folder contains a .tsx of the same name — and the motion vocabulary is not a component. It is `motion/pressVariants.ts`, so the pattern resolved it to `motion/motion.tsx` and it was simply unreachable from apps/web: PRESS, TAP and usePressPreset are declared kit-wide in AGENTS.md, but until this entry only the kit itself could import them. An explicit subpath wins over a pattern in Node's resolution, so this is the fix and not a second way in. (The comment lives out here rather than inside `exports`, where every key must be a path or a condition — a `//` key there makes Node reject the whole map with ERR_INVALID_PACKAGE_CONFIG.)",
   "exports": {
     "./theme.css": "./src/theme.css",
     "./lib/*": "./src/lib/*.ts",
     "./hooks/*": "./src/hooks/*.ts",
+    "./components/motion": "./src/components/motion/pressVariants.ts",
     "./components/*": "./src/components/*/*.tsx"
   },
   "dependencies": {

@@ -519,3 +519,67 @@ one component's stories or one spec file.
 The `--help` output now prints the header block by scanning to the first non-comment line
 instead of a hardcoded `sed` range — the old range had already been outgrown by this
 change, which is precisely how help text starts lying about the tool it documents.
+
+## The API, exercised over HTTP for the first time
+
+Every route handler had type-checked, linted and unit-tested green since the day it was
+written, and not one of them had ever answered an actual request. Pointing curl at the
+dev server against the seeded local database found three defects in the first hour —
+which is the entire argument for the exercise.
+
+### The logger took the whole API down
+
+The first request ever made — `GET /api/health` — returned a 500:
+`unable to determine transport target for "pino-pretty"`. Every one of the ten endpoints
+was doing the same, and had been all along.
+
+`pino-pretty` was never a dependency. Installing it would not have been a reliable fix
+either: per pino's own bundling documentation transports run on worker threads, and a
+bundler has to emit the transport's worker file as a separate artifact for the target to
+resolve at runtime. Turbopack bundles these route handlers, so the lookup happens
+somewhere the file does not exist.
+
+The `transport` option is gone. Pretty output is a terminal concern and pino says so
+itself — `pnpm --filter web dev | npx pino-pretty` — which also keeps the process
+emitting the one newline-delimited JSON format the logs are specified in.
+
+### Search answered the availability question three different ways
+
+`GET /api/stays` applied its availability filter **after** `LIMIT`/`OFFSET`, and counted
+`total` before it. Observed: `?checkIn=2026-08-05&checkOut=2026-08-07&pageSize=48`
+answered `total: 24` with 16 items. Three consequences, all user-visible: the count
+promised rows the caller could never receive, pages came back shorter than `pageSize` and
+varied in size, and any available stay sitting behind an unavailable one was unreachable
+because the offsets still counted the rows that had been dropped.
+
+Worse, the filter read `blocked_dates` alone. A stay whose nights were already sold by a
+confirmed booking was advertised by search and drawn as selectable by the calendar
+endpoint — which read the same single source — and only revealed itself as taken at
+checkout, as a 409. The last screen of the golden path is the worst possible place to
+learn that.
+
+Fixed by giving the composition one home, `apps/web/src/server/availability.helpers.ts`:
+blackouts UNION confirmed bookings, with the "confirmed" part named as a constant because
+a cancelled booking releases its nights. Search, the calendar endpoint and the booking
+write all fold through it, so the three answers cannot drift apart again. Search now
+filters before counting and before paginating.
+
+**Deliberately not solved in SQL.** A `NOT EXISTS` predicate would have been cheaper and
+would also have been a second copy of the overlap rule, silently free to diverge from
+`isRangeAvailable` — which `packages/schemas/src/date-range.ts` states is THE rule that
+handlers call rather than restate. The filter runs in memory over the matching rows
+instead. The cost is bounded and small: the catalogue is 24 stays, and the extra work is
+paid only when the caller actually asks for dates. At a size where that stops being true,
+the answer is a materialised availability table, not a duplicated predicate.
+
+Proven over HTTP rather than argued: booking a stay for a free window drops it out of
+search (`total` 16 → 15, exactly one), blocks those nights in the calendar response, and
+makes the same request 409 — where before the fix all three disagreed.
+
+### One "failure" that was the seed telling the truth
+
+A matrix assertion expecting 201 for a range abutting a fresh booking returned 409. The
+handler was right: the seed blocks `2026-09-14 → 2026-09-16` on that stay, and the test
+had picked dates that collided with it. Checking the database before touching the code is
+what kept a correct 409 from being "fixed" into a bug. The assertion now abuts on the
+booking's other side, and a separate case covers the blocked range explicitly.

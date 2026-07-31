@@ -1,3 +1,4 @@
+import { BLOCKING_BOOKING_STATUS, toBlockedRanges } from '~/server/availability.helpers.ts';
 import { generateConfirmationCode } from '~/server/booking.helpers.ts';
 import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
 import { getCurrentUserId } from '~/server/identity.helpers.ts';
@@ -49,21 +50,18 @@ export const POST = withRoute('POST /api/bookings', async (req): Promise<NextRes
       return notFound('Stay not found.');
     }
 
-    // 2. Re-validate availability from the DB
-    const blocked = await tx.select().from(blockedDates).where(eq(blockedDates.stayId, stay.id));
+    // 2. Re-validate availability from the DB — inside the transaction, because the
+    //    client's view of the calendar is always a little stale and this is the last
+    //    moment the answer can still be trusted.
+    const blackouts = await tx.select().from(blockedDates).where(eq(blockedDates.stayId, stay.id));
 
-    const existingBookings = await tx
+    const bookingRows = await tx
       .select()
       .from(bookings)
-      .where(and(eq(bookings.stayId, stay.id), eq(bookings.status, BOOKING_STATUS.confirmed)));
-
-    const allBlockedRanges = [
-      ...blocked.map((b) => ({ start: b.startDate, end: b.endDate })),
-      ...existingBookings.map((b) => ({ start: b.checkIn, end: b.checkOut })),
-    ];
+      .where(and(eq(bookings.stayId, stay.id), eq(bookings.status, BLOCKING_BOOKING_STATUS)));
 
     const requested = { start: input.checkIn, end: input.checkOut };
-    if (!isRangeAvailable(requested, allBlockedRanges)) {
+    if (!isRangeAvailable(requested, toBlockedRanges({ blackouts, bookings: bookingRows }))) {
       return conflict('The requested dates are no longer available.');
     }
 

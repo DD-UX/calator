@@ -1216,3 +1216,58 @@ remaining box is best spent on; recorded here rather than silently skipped.
 The through-line: **`validate.sh` proves the code compiles and agrees with itself. It cannot
 prove the product is what was asked for.** Two of these four shipped past a green suite, and
 one of them shipped past a test that asserted the wrong thing confidently.
+
+## Step 3, before the specs: four defects the whole suite was blind to
+
+Harvesting selectors for the Playwright specs meant opening the app at 375px and reading
+the DOM rather than the code. That is the only reason any of these were found.
+
+**The golden path was unreachable on a phone.** The booking calendar and the guests input
+lived inside a `hidden lg:block` panel, and no other screen has a date control — so below
+1024px there was nowhere in the entire product to choose dates. The mobile bar's Reserve is
+disabled without dates, so it could never become enabled: the single flow the brief calls
+sacred was impossible on the device most travellers hold. Confirmed in a real browser
+before touching anything (`visibleDayCells: 0`, guests input `visible: false`, the only
+Reserve `disabled`). The fix is not a second calendar for small screens — that is two
+implementations of one instrument, which drift. `StayDetailsBookingFields` is extracted and
+mounted TWICE, in the desktop panel and in a bottom sheet the bar opens, with the trip held
+by the parent so the bar's running total and the sheet's breakdown cannot disagree. The bar
+also stops leading with a control that cannot be pressed: with no dates it offers "Choose
+dates", because a disabled button as the only affordance on a screen is a dead end dressed
+as a feature.
+
+**The details page quoted a cheaper trip than checkout did.** Extracting the fields exposed
+hand-rolled arithmetic in the panel: it taxed the subtotal ALONE, while `computeBookingPrice`
+— which `money.ts` documents as the only place a total is computed, and which the route
+handler, checkout and the seed all call — taxes subtotal + cleaning fee. Same trip, two
+numbers, and the one shown first was the lower. The local maths is deleted. The regression
+spec asserts against the helper's own output rather than a literal, so the two cannot drift
+apart again without failing.
+
+**The calendar disabled today and offered yesterday — but only west of Greenwich.** The
+picker was fed `new Date('2026-07-31')`, which is UTC midnight, while react-day-picker
+compares local-midnight days. On this machine (UTC−3) that boundary lands at 21:00 the
+previous evening, so today was unbookable, yesterday was bookable, every blocked range was
+shifted a day early, and clicking the cell for the 30th selected the 29th. `date.helpers.ts`
+warns about exactly this in a ten-line comment; the warning was in the repo and the bug was
+in the calendar anyway. `toLocalDate` is now exported and used at every one of the five
+call sites. The lasting fix is the second half: **`vitest.config.ts` now pins the suite to
+`America/Sao_Paulo`** (UTC−3, no DST since 2019). In UTC the broken construction passes
+every assertion — which is why 333 green tests said nothing. The new spec was verified by
+restoring the bug and watching it fail.
+
+**A disabled link is not a disabled control.** The desktop Reserve rendered
+`<a href="#" disabled>`; `disabled` is not a valid anchor attribute, so the browser ignored
+it — the control looked dead, stayed focusable, and still navigated, scrolling the page to
+the top. It is now a real `<button disabled>` when there is nowhere to go, and a link only
+when there is.
+
+Kept deliberately: the bottom sheet scrolls as one piece, so after a range is picked the
+breakdown pushes "Done" below the fold. Pinning the footer means restructuring `SheetContent`
+for every sheet in the kit, and the sheet is closable from the always-visible X — not worth
+the blast radius here.
+
+The through-line, again and more bluntly than last time: **every one of these passed
+`validate.sh`, and two of them passed tests written specifically about the code that was
+broken.** A suite that never leaves UTC and never renders below 1024px cannot see a product
+that fails in Montevideo on a phone.

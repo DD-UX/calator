@@ -13,7 +13,19 @@ import type { IsoDateType } from '@calator/schemas/date-range';
  * the day BEFORE — a check-in date that is off by one for half the planet.
  */
 
-function toLocalDate(iso: IsoDateType): Date {
+/**
+ * `'2026-04-12'` → that day at LOCAL midnight.
+ *
+ * Exported because the date picker needs it too, and the one-line alternative is a trap.
+ * `new Date('2026-04-12')` is parsed as UTC midnight, so in any zone west of Greenwich it
+ * IS the 11th locally — and a calendar built on it disables today, offers yesterday, and
+ * highlights the cell before the one that was clicked. That is not hypothetical: it is
+ * what this app did, on every machine in the Americas, until these call sites were fixed.
+ *
+ * Nothing about it reproduces in UTC, which is where CI stands — hence the pinned `TZ` in
+ * `vitest.config.ts`.
+ */
+export function toLocalDate(iso: IsoDateType): Date {
   const [year, month, day] = iso.split('-').map(Number);
 
   return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);

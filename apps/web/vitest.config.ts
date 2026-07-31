@@ -3,6 +3,22 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 /**
+ * The suite runs WEST of Greenwich, deliberately.
+ *
+ * Set before the workers fork, because Node caches the zone on first `Date` use and a
+ * later assignment is silently ignored.
+ *
+ * Why bother: every date this app stores is a bare `YYYY-MM-DD`, and the one-line way to
+ * hand such a string to a date picker — `new Date('2026-07-31')` — parses as UTC
+ * midnight. In UTC that is harmless and every test passes. Three hours west it is the
+ * PREVIOUS day, and the booking calendar disables today, offers yesterday, and highlights
+ * the cell before the one that was clicked. That shipped, and a green UTC suite said
+ * nothing. São Paulo is UTC-3 and has had no DST since 2019, so it exposes the bug
+ * without making any date in a test drift twice a year.
+ */
+process.env.TZ = 'America/Sao_Paulo';
+
+/**
  * Vitest ran here with zero configuration for as long as every test lived beside a
  * server helper that imported nothing but relative paths. The moment a tested module
  * imports `~/…` that stops being true: the alias is declared in `tsconfig.json`, which

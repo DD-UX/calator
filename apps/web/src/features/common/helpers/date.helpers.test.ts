@@ -7,9 +7,36 @@ import {
   formatGuests,
   formatNights,
   toIsoDate,
+  toLocalDate,
 } from './date.helpers.ts';
 
 describe('date.helpers', () => {
+  describe('toLocalDate', () => {
+    it('lands on local midnight of the day it was given', () => {
+      // REGRESSION, and an expensive one. The booking calendar built its dates with
+      // `new Date(iso)` — UTC midnight — while react-day-picker compares local-midnight
+      // days. Three hours west of Greenwich that made the picker disable TODAY, offer
+      // YESTERDAY, and highlight the cell before the one that was clicked.
+      //
+      // These assertions hold in every timezone, and `vitest.config.ts` pins the suite to
+      // São Paulo so the broken construction cannot pass here either.
+      const date = toLocalDate('2026-07-31');
+
+      expect(date.getFullYear()).toBe(2026);
+      expect(date.getMonth()).toBe(6);
+      expect(date.getDate()).toBe(31);
+      expect(date.getHours()).toBe(0);
+    });
+
+    it('round-trips through toIsoDate unchanged', () => {
+      // The pair is the whole contract: whatever a picker hands back must store as the
+      // day the visitor actually clicked.
+      for (const iso of ['2026-01-01', '2026-07-31', '2026-12-31', '2024-02-29']) {
+        expect(toIsoDate(toLocalDate(iso))).toBe(iso);
+      }
+    });
+  });
+
   describe('formatDate', () => {
     it('names the month instead of numbering it', () => {
       expect(formatDate('2026-04-12')).toBe('12 Apr 2026');

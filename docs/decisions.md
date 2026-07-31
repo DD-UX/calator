@@ -1346,3 +1346,50 @@ section 4 of the checklist wins where the sections disagree. Everything it would
 already ran green at the moment it was relevant: `validate` before each commit, the browser
 suite at 12/12 when it first passed, a11y after the token fix, the production build to
 serve the e2e run. Re-proving a green that nothing has invalidated is ceremony.
+
+## v0.4.1 — the folder libSQL will not create, and a green that was borrowed
+
+The PR went red on a job that had passed locally twelve times:
+
+```
+ConnectionFailed("Unable to open connection to local database
+  /home/runner/work/calator/calator/db/calator.db: 14")
+```
+
+SQLite error 14 is `SQLITE_CANTOPEN`, which reads like a permissions problem and is not
+one. libSQL creates the database **file** if it is missing. It never creates the
+**directory** above it. `.gitignore` carries `/db/` — anchored with a leading slash, so it
+hides the data folder without hiding `packages/db` — which means the directory is absent on
+every fresh clone and every CI runner, and present on the machine of anyone who has run the
+app even once.
+
+That asymmetry is the whole bug, and it is the reason it shipped. My local e2e runs were
+not proving that the suite works; they were proving that it works **on a machine where it
+has already worked**. The first thing I did after reading the log was `mv db db.bak` and
+reproduce the failure, because a fix I cannot first make fail is a fix I am guessing at.
+
+**The mkdir went in `getDb()`, not in the migrate script.** Migrate is merely where the
+runner happened to hit it first. `getDb()` is the single connection choke point, so putting
+it there covers migrate, seed, the route handlers and the unit tests with one line — and
+the three entry points that did not fail today cannot fail tomorrow.
+
+**It is guarded on the URL scheme**, via a new pure `localFilePath()` in `env.ts` that
+returns the path inside a `file:` URL and `null` for anything else. Without that guard the
+helper would cheerfully `mkdir -p` a directory named after a Turso hostname on every
+serverless cold start. The unit test that matters is not the happy path; it is
+`localFilePath('libsql://calator-demo.turso.io') === null`, with a second guard for a
+remote URL that merely contains the substring `file:`. Query suffixes (`?mode=ro`) are
+stripped: they are URL, not path.
+
+**On re-running the ladder after saying I would not.** The entry above this one argues that
+re-proving an unchallenged green is ceremony, and it still does. This was not that. CI had
+just demonstrated that the previous green was conditional on state I could not see, which
+invalidated it — so the gate ran again, this time with `db/` deleted first: `validate` and
+`build` clean, e2e 12/12 from an empty folder, axe 2/2 across both themes. The rule was
+never "run it less"; it is "name the thing that invalidated the last green". A red runner
+names it loudly.
+
+The lesson generalizes past this bug. Gitignored state is invisible to your tests **and**
+invisible to your reading of them, and any suite whose fixtures live outside version
+control is quietly asserting that the machine is already correct. Deleting the artifact
+before the final run is now the cheapest honesty available.

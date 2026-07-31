@@ -24,6 +24,11 @@ interface StoryIndexType {
   entries: Record<string, StoryIndexEntryType>;
 }
 
+/** Only the part of Storybook's resolved globals this sweep needs to assert on. */
+interface GlobalsType {
+  a11y?: { manual?: boolean | string };
+}
+
 interface ViolationType {
   story: string;
   theme: string;
@@ -106,9 +111,48 @@ for (const theme of THEMES) {
     // single run tells you everything that is wrong.
     const found: ViolationType[] = [];
 
-    for (const story of stories) {
+    for (const [position, story] of stories.entries()) {
+      // Only the THEME goes in the URL. `a11y.manual` deliberately does not: URL globals
+      // replace a nested value rather than merging into it, so naming `a11y` here
+      // overwrites the object set in `preview.tsx` and switches the addon back on — the
+      // exact bug this guards against. Verified by hand; do not "improve" it into the URL.
       await page.goto(`/iframe.html?globals=theme:${theme}&id=${story.id}&viewMode=story`);
       await waitForStoryToSettle(page);
+
+      // The sweep must be the only thing running axe on this page, and that is a property of
+      // `.storybook/preview.tsx` (`initialGlobals.a11y.manual`) — a file this spec does not
+      // own. If it regresses, axe-core's shared singleton lock reports "Axe is already
+      // running" from inside `analyze()`: a message naming neither the addon nor the setting,
+      // on machines slow enough to lose the race and nowhere else.
+      //
+      // The resolved GLOBAL is asserted rather than the absence of `window.axe`. Presence was
+      // the obvious check and it is worthless: the addon loads axe asynchronously, so reading
+      // it moments after render usually finds nothing yet and passes — losing the same race
+      // the bug needs, and reporting green for the broken configuration. (Confirmed: with
+      // `manual: false` restored, an axe-presence guard did not fire.) The global is resolved
+      // synchronously with the story store, so this answers the question at a moment that
+      // does not move. `=== true` is exact on purpose — globals arriving via the URL are
+      // strings, and `"true"` is not what the addon accepts.
+      if (position === 0) {
+        const manual = await page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                __STORYBOOK_PREVIEW__: {
+                  storyStoreValue: { userGlobals: { globals: GlobalsType } };
+                };
+              }
+            ).__STORYBOOK_PREVIEW__.storyStoreValue.userGlobals.globals.a11y?.manual,
+        );
+
+        expect(
+          manual,
+          '@storybook/addon-a11y is set to analyse every story automatically, and this sweep ' +
+            'already does that. Both resolve to the same axe-core build and therefore share ' +
+            'its single "running" lock, so whichever starts second throws. Restore ' +
+            '`initialGlobals.a11y.manual = true` in .storybook/preview.tsx.',
+        ).toBe(true);
+      }
 
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
 

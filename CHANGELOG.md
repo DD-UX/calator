@@ -12,6 +12,14 @@ when a phase lands and the full gate is green.
 
 ## [0.2.0] — 2026-07-31 — Data layer
 
+Everything the app will read and write, and nothing that renders yet. `packages/schemas`
+holds one Zod definition per concept — money as integer cents, date ranges half-open —
+so the API, the forms and the seed all agree by construction instead of by review.
+`packages/db` turns those into Drizzle tables whose invariants live in CHECK constraints
+rather than in application code, and a seed that is deterministic: same anchor date in,
+byte-identical rows out. `pnpm db:setup` builds a 24-stay world from a local SQLite file
+with no account and no network.
+
 ### Added
 
 - add the data layer — Zod contracts, Drizzle schema, deterministic seed (`403c9ae`)
@@ -25,7 +33,6 @@ when a phase lands and the full gate is green.
 ### Documentation
 
 - record the release process and the CI decisions (`8dc5ccb`)
-
 
 ## [0.1.0] — 2026-07-31 — Foundation
 

@@ -10,6 +10,17 @@ when a phase lands and the full gate is green.
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-07-31 — Green again — the sweep owns axe, the release owns its formatting
+
+### Fixed
+
+- **release:** format the changelog the release generates, before it is staged (`fd81f09`)
+- **ui:** stop the a11y addon racing the sweep for axe's single lock (`0f30917`)
+
+### Internal
+
+- give the a11y job the cache-hit branch and an artifact to read (`998248b`)
+
 ## [0.3.0] — 2026-07-31 — The typed client, the design system, and an API that agrees with itself
 
 ### Added
@@ -99,3 +110,4 @@ three cannot drift apart. No product code yet.
 [0.1.0]: https://github.com/DD-UX/calator/releases/tag/v0.1.0
 [0.2.0]: https://github.com/DD-UX/calator/compare/v0.1.0...v0.2.0
 [0.3.0]: https://github.com/DD-UX/calator/compare/v0.2.0...v0.3.0
+[0.3.1]: https://github.com/DD-UX/calator/compare/v0.3.0...v0.3.1

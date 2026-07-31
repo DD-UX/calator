@@ -8,6 +8,14 @@
     "moduleResolution": "bundler",
     "moduleDetection": "force",
     "resolveJsonModule": true,
+
+    /* Relative imports carry their `.ts` extension, repo-wide.
+       Extensionless specifiers are a bundler affordance; Node's ESM resolver rejects
+       them outright. `packages/db` is executed by bare `node` (migrate/seed/reset) and
+       pulls `packages/schemas` in with it, so those two MUST have extensions — and one
+       convention that always works beats two that each work somewhere. Legal only
+       because nothing here emits: packages are consumed as source. */
+    "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
 

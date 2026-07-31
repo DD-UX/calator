@@ -10,8 +10,16 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --cache --cache-location .eslintcache",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
+    "//generate": "Diffs schema.ts against migrations/ and writes the next SQL file. The output is reviewed and committed; `drizzle-kit push` is deliberately not wired up.",
     "generate": "drizzle-kit generate",
+    "migrate": "node scripts/migrate.ts",
+    "seed": "node scripts/seed.ts",
+    "//:remote": "Same scripts, plus `--remote`, which refuses to run if CALATOR_DB_URL is unset. Without it a deploy step whose env failed to load would migrate a throwaway file inside the container and report success.",
+    "migrate:remote": "node scripts/migrate.ts --remote",
+    "seed:remote": "node scripts/seed.ts --remote",
+    "//reset": "Destructive and local-only: deletes db/calator.db, re-migrates, re-seeds.",
+    "reset": "node scripts/reset.ts",
     "studio": "drizzle-kit studio"
   },
   "dependencies": {
@@ -21,6 +29,7 @@
   },
   "devDependencies": {
     "@calator/config": "workspace:*",
+    "@types/node": "catalog:",
     "drizzle-kit": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",

@@ -17,16 +17,19 @@ _Screenshots of both themes: TODO (Phase — UI kit)._
 ## Quick start
 
 Local development needs **no env file and no external service**. The database is a
-single local file, created and seeded by `pnpm setup`. Turso appears only in the deploy
+single local file, created and seeded by `pnpm db:setup`. Turso appears only in the deploy
 runbook.
 
 ```bash
 nvm use            # Node 24 (pinned in .nvmrc)
 corepack enable    # pnpm, pinned in package.json#packageManager
 pnpm install
-pnpm setup         # migrate + seed the local file DB
+pnpm db:setup      # migrate + seed the local file DB
 pnpm dev           # http://localhost:3000
 ```
+
+> It is `db:setup` rather than `setup` because `pnpm setup` is a built-in pnpm command
+> that edits your shell profile, and built-ins win over package scripts.
 
 ### Commands
 
@@ -44,10 +47,13 @@ pnpm format                  # Prettier (sorted imports + sorted Tailwind classe
 pnpm lint                    # ESLint
 pnpm typecheck               # tsc --noEmit
 
+pnpm db:setup                # migrate + seed, the one command a fresh clone needs
 pnpm db:generate             # drizzle-kit: diff schema → new migration
 pnpm db:migrate / db:seed    # local file DB — these read NO env files
-pnpm db:reset                # drop, migrate, seed
+pnpm db:reset                # delete the local file, migrate, seed (refuses a remote URL)
 pnpm db:studio               # inspect data
+pnpm db:migrate:remote       # Turso — refuses to run unless CALATOR_DB_URL is set
+pnpm db:seed:remote          # ditto; both take their credentials from the environment
 
 pnpm release:dry             # preview the next version and its changelog section
 pnpm release -- --title "…"  # cut the milestone: changelog, version bump, tag

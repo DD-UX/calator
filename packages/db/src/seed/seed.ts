@@ -1,0 +1,436 @@
+import { BOOKING_STATUS, CURRENCY, REVIEW_STATUS } from '@calator/schemas/constants';
+import {
+  addDays,
+  IsoDateSchema,
+  isRangeAvailable,
+  todayIso,
+  type DateRangeType,
+  type IsoDateType,
+} from '@calator/schemas/date-range';
+import { computeBookingPrice } from '@calator/schemas/money';
+
+// Type-only: this module never writes. The tables appear solely as `$inferInsert`
+// sources, which is what keeps the row shapes tied to the schema without giving the
+// pure half of the seed any way to reach a database.
+import type {
+  blockedDates,
+  bookings,
+  favorites,
+  reviews,
+  stays,
+  staySummaries,
+  users,
+} from '../schema.ts';
+import { summarizeReviews } from '../summarize.ts';
+import {
+  avatarForUser,
+  CITIES,
+  DEMO_USER,
+  FLAGGED_REVIEW_BODIES,
+  HIGHLIGHT_POOL,
+  imagesForStay,
+  REVIEW_AUTHORS,
+  REVIEW_CLOSERS,
+  REVIEW_OBSERVATIONS,
+  REVIEW_OPENERS,
+  STAYS,
+  SUMMARY_FRAMES,
+  TYPE_NOUN,
+  type StayFixture,
+} from './content.ts';
+import { createRng, type RngType } from './rng.ts';
+
+/**
+ * The seed, in two halves.
+ *
+ * `buildSeedData()` is **pure**: same seed and same anchor date in, byte-identical rows
+ * out, with no database anywhere near it. `applySeed()` is the half that touches
+ * SQLite. Splitting them is what lets the determinism test assert the interesting
+ * property — that two runs agree — by calling one function twice, instead of seeding
+ * twice and diffing two binary files it would then have to interpret.
+ *
+ * See `docs/decisions.md`, "Phase 1 — schemas + db + seed".
+ */
+
+/** Fixed, so the composition of the curated pools is stable across machines. */
+const RNG_SEED = 0x63616c61; // 'cala'
+
+/* -------------------------------------------------------------------------- */
+/* Anchoring                                                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Every relative date in the seed hangs off this one value.
+ *
+ * `CALATOR_SEED_TODAY` exists because "two runs produce the same rows" is otherwise
+ * false across UTC midnight, which would make the determinism test fail at 01:00 and
+ * pass at 01:00:01 — the worst kind of red.
+ */
+export function seedToday(): IsoDateType {
+  const override = process.env['CALATOR_SEED_TODAY'];
+  if (override === undefined) return todayIso();
+
+  const parsed = IsoDateSchema.safeParse(override);
+  if (!parsed.success) {
+    throw new Error(`CALATOR_SEED_TODAY must be an ISO date (YYYY-MM-DD), got: ${override}`);
+  }
+
+  return parsed.data;
+}
+
+/** `createdAt` columns are timestamps; the seed only ever reasons in whole days. */
+function atMidnight(date: IsoDateType): string {
+  return `${date}T00:00:00.000Z`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Row types, taken from the tables themselves                                 */
+/* -------------------------------------------------------------------------- */
+
+export interface SeedDataType {
+  users: (typeof users.$inferInsert)[];
+  stays: (typeof stays.$inferInsert)[];
+  blockedDates: (typeof blockedDates.$inferInsert)[];
+  reviews: (typeof reviews.$inferInsert)[];
+  favorites: (typeof favorites.$inferInsert)[];
+  bookings: (typeof bookings.$inferInsert)[];
+  staySummaries: (typeof staySummaries.$inferInsert)[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reviews                                                                     */
+/* -------------------------------------------------------------------------- */
+
+type BandType = 'high' | 'mid' | 'low';
+
+/**
+ * Weighted towards the top, because a marketplace whose ratings are uniform over 1–5
+ * looks like test data. The tail matters too: without any 2s the "sort by rating"
+ * control has nothing to prove.
+ */
+function pickRating(rng: RngType): number {
+  const roll = rng.next();
+  if (roll < 0.52) return 5;
+  if (roll < 0.82) return 4;
+  if (roll < 0.93) return 3;
+  if (roll < 0.98) return 2;
+  return 1;
+}
+
+function bandFor(rating: number): BandType {
+  if (rating >= 4) return 'high';
+  if (rating === 3) return 'mid';
+  return 'low';
+}
+
+function composeBody(rng: RngType, band: BandType): string {
+  const openers: readonly [string, ...string[]] = REVIEW_OPENERS[band];
+  const closers: readonly [string, ...string[]] = REVIEW_CLOSERS[band];
+
+  return [rng.pick(openers), rng.pick(REVIEW_OBSERVATIONS), rng.pick(closers)].join(' ');
+}
+
+function buildReviewsForStay(
+  rng: RngType,
+  stayId: string,
+  slug: string,
+  today: IsoDateType,
+  withFlagged: boolean,
+): (typeof reviews.$inferInsert)[] {
+  // Capped at the author count so nobody reviews the same stay twice — which the
+  // schema permits but a marketplace would not.
+  const count = rng.int(6, Math.min(12, REVIEW_AUTHORS.length));
+  const authors = rng.sample(REVIEW_AUTHORS, count);
+
+  // Annotated, not inferred: from the literal `REVIEW_STATUS.published` below, TypeScript
+  // would narrow `status` to `"published"` and then reject the flagged row appended after.
+  const rows: (typeof reviews.$inferInsert)[] = authors.map((author, index) => {
+    const rating = pickRating(rng);
+
+    return {
+      id: `rev_${slug}_${index + 1}`,
+      stayId,
+      authorId: author.id,
+      rating,
+      body: composeBody(rng, bandFor(rating)),
+      status: REVIEW_STATUS.published,
+      // Spread backwards over roughly a year, newest first.
+      createdAt: atMidnight(addDays(today, -rng.int(3, 400))),
+    };
+  });
+
+  if (withFlagged) {
+    const author = rng.pick(REVIEW_AUTHORS);
+    rows.push({
+      id: `rev_${slug}_flagged`,
+      stayId,
+      authorId: author.id,
+      rating: 1,
+      body: rng.pick(FLAGGED_REVIEW_BODIES),
+      status: REVIEW_STATUS.flagged,
+      createdAt: atMidnight(addDays(today, -rng.int(1, 60))),
+    });
+  }
+
+  return rows;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Availability                                                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Blocked ranges are laid down by walking a cursor forward, so they cannot overlap by
+ * construction. Generating them independently and rejecting collisions would be the
+ * same result reached less reliably.
+ */
+function buildBlockedRanges(rng: RngType, today: IsoDateType): DateRangeType[] {
+  const ranges: DateRangeType[] = [];
+  const wanted = rng.int(2, 4);
+  let offset = rng.int(2, 12);
+
+  for (let i = 0; i < wanted; i += 1) {
+    const nights = rng.int(2, 7);
+    if (offset + nights > 90) break;
+
+    ranges.push({ start: addDays(today, offset), end: addDays(today, offset + nights) });
+    offset += nights + rng.int(4, 18);
+  }
+
+  return ranges;
+}
+
+/**
+ * Finds a range the stay is actually free for, using the same `isRangeAvailable` the
+ * route handlers will use. The seed asserting its own consistency through the shared
+ * rule — rather than a second, subtly different one written here — is the point.
+ */
+function findFreeRange(
+  rng: RngType,
+  today: IsoDateType,
+  blocked: readonly DateRangeType[],
+  nights: number,
+  minOffset: number,
+  maxOffset: number,
+): DateRangeType | null {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const start = addDays(today, rng.int(minOffset, maxOffset));
+    const candidate: DateRangeType = { start, end: addDays(start, nights) };
+    if (isRangeAvailable(candidate, blocked)) return candidate;
+  }
+
+  return null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Summaries                                                                   */
+/* -------------------------------------------------------------------------- */
+
+function buildSummary(
+  rng: RngType,
+  fixture: StayFixture,
+  avgRating: number,
+  reviewCount: number,
+): typeof staySummaries.$inferInsert {
+  const city = CITIES[fixture.cityKey];
+
+  const summary = rng
+    .pick(SUMMARY_FRAMES)
+    .replaceAll('{name}', fixture.name)
+    .replaceAll('{type}', TYPE_NOUN[fixture.type])
+    .replaceAll('{city}', city.city)
+    .replaceAll('{vibe}', rng.pick(fixture.vibeTags))
+    .replaceAll('{amenity}', rng.pick(fixture.amenities))
+    .replaceAll('{rating}', avgRating.toFixed(1))
+    .replaceAll('{count}', String(reviewCount));
+
+  return {
+    stayId: `stay_${fixture.slug}`,
+    summary,
+    highlights: rng.sample(HIGHLIGHT_POOL, 3),
+    vibeTags: [...fixture.vibeTags],
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Bookings                                                                    */
+/* -------------------------------------------------------------------------- */
+
+const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+/**
+ * Matches `ConfirmationCodeSchema`. The alphabet omits `0`, `1`, `I` and `O` because
+ * these codes get read aloud and typed from a screenshot.
+ */
+function confirmationCode(rng: RngType, taken: Set<string>): string {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    let code = 'CAL-';
+    for (let i = 0; i < 6; i += 1) code += CODE_ALPHABET[rng.int(0, CODE_ALPHABET.length - 1)];
+    if (!taken.has(code)) {
+      taken.add(code);
+      return code;
+    }
+  }
+
+  throw new Error('Could not generate a unique confirmation code');
+}
+
+/* -------------------------------------------------------------------------- */
+/* The seed                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export function buildSeedData(today: IsoDateType = seedToday()): SeedDataType {
+  const rng = createRng(RNG_SEED);
+
+  const data: SeedDataType = {
+    users: [],
+    stays: [],
+    blockedDates: [],
+    reviews: [],
+    favorites: [],
+    bookings: [],
+    staySummaries: [],
+  };
+
+  /* --- people ----------------------------------------------------------- */
+
+  for (const person of [DEMO_USER, ...REVIEW_AUTHORS]) {
+    data.users.push({
+      id: person.id,
+      name: person.name,
+      email: person.email,
+      avatarUrl: avatarForUser(person.id),
+      createdAt: atMidnight(addDays(today, -420)),
+    });
+  }
+
+  /* --- stays, their reviews, availability and summaries ------------------ */
+
+  // Blocked ranges are kept per stay so the booking pass below can ask what is free
+  // without reading back from the row list it is still building.
+  const blockedByStay = new Map<string, DateRangeType[]>();
+
+  STAYS.forEach((fixture, index) => {
+    const stayId = `stay_${fixture.slug}`;
+    const city = CITIES[fixture.cityKey];
+
+    // Every fifth stay carries a flagged review. Left to `chance()` the count would
+    // still be deterministic, but it could deterministically be zero — and the
+    // moderation screen needs rows to show.
+    const stayReviews = buildReviewsForStay(rng, stayId, fixture.slug, today, index % 5 === 2);
+    const { avgRating, reviewCount } = summarizeReviews(stayReviews);
+
+    data.reviews.push(...stayReviews);
+
+    data.stays.push({
+      id: stayId,
+      slug: fixture.slug,
+      name: fixture.name,
+      type: fixture.type,
+      city: city.city,
+      country: city.country,
+      lat: city.lat,
+      lng: city.lng,
+      description: fixture.description,
+      amenities: [...fixture.amenities],
+      images: imagesForStay(fixture.slug),
+      nightlyPriceCents: fixture.nightlyPriceCents,
+      currency: CURRENCY,
+      cleaningFeeCents: fixture.cleaningFeeCents,
+      maxGuests: fixture.maxGuests,
+      avgRating,
+      reviewCount,
+      createdAt: atMidnight(addDays(today, -(300 - index * 7))),
+    });
+
+    const ranges = buildBlockedRanges(rng, today);
+    blockedByStay.set(stayId, ranges);
+
+    ranges.forEach((range, rangeIndex) => {
+      data.blockedDates.push({
+        id: `blk_${fixture.slug}_${rangeIndex + 1}`,
+        stayId,
+        startDate: range.start,
+        endDate: range.end,
+      });
+    });
+
+    data.staySummaries.push(buildSummary(rng, fixture, avgRating, reviewCount));
+  });
+
+  /* --- what the demo user has done -------------------------------------- */
+
+  const favouriteStays = rng.sample(data.stays, 6);
+
+  for (const stay of favouriteStays) {
+    data.favorites.push({
+      userId: DEMO_USER.id,
+      stayId: stay.id,
+      createdAt: atMidnight(addDays(today, -rng.int(5, 90))),
+    });
+  }
+
+  const codes = new Set<string>();
+
+  // Two trips already taken and two still to come, so "my bookings" has both a past
+  // and a future section on first load rather than one empty one.
+  const bookedStays = rng.sample(data.stays, 4);
+
+  bookedStays.forEach((stay, index) => {
+    const upcoming = index >= 2;
+    const nights = rng.int(2, 6);
+    const blocked = blockedByStay.get(stay.id) ?? [];
+
+    // Past trips are placed in the past, where no blocked range lives, so they need no
+    // availability check. Future ones must not sit on top of a blocked range, and once
+    // chosen they become one — a confirmed booking IS why a stay is unavailable.
+    let checkIn: IsoDateType;
+    let checkOut: IsoDateType;
+
+    if (upcoming) {
+      const free = findFreeRange(rng, today, blocked, nights, 95, 170);
+      if (free === null) return;
+      checkIn = free.start;
+      checkOut = free.end;
+    } else {
+      checkIn = addDays(today, -rng.int(40, 300));
+      checkOut = addDays(checkIn, nights);
+    }
+
+    const price = computeBookingPrice({
+      nightlyPriceCents: stay.nightlyPriceCents,
+      cleaningFeeCents: stay.cleaningFeeCents,
+      checkIn,
+      checkOut,
+    });
+
+    data.bookings.push({
+      id: `bkg_${index + 1}`,
+      confirmationCode: confirmationCode(rng, codes),
+      userId: DEMO_USER.id,
+      stayId: stay.id,
+      checkIn,
+      checkOut,
+      guests: rng.int(1, Math.min(stay.maxGuests, 4)),
+      guestName: DEMO_USER.name,
+      guestEmail: DEMO_USER.email,
+      subtotalCents: price.subtotalCents,
+      cleaningFeeCents: price.cleaningFeeCents,
+      taxesCents: price.taxesCents,
+      totalCents: price.totalCents,
+      status: BOOKING_STATUS.confirmed,
+      createdAt: atMidnight(addDays(checkIn, -rng.int(7, 45))),
+    });
+
+    if (upcoming) {
+      data.blockedDates.push({
+        id: `blk_booking_${index + 1}`,
+        stayId: stay.id,
+        startDate: checkIn,
+        endDate: checkOut,
+      });
+    }
+  });
+
+  return data;
+}

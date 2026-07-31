@@ -1,9 +1,15 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "display": "Călător library (node, no DOM)",
+  "display": "Călător library (no DOM, no ambient Node)",
   "extends": "./base.json",
   "compilerOptions": {
     "lib": ["ES2023"],
-    "types": ["node"]
+
+    /* `types: []` — NOT `["node"]`, deliberately.
+       `schemas` and `sdk` are bundled into the browser. Ambient Node typings there
+       would let `process.env` or `Buffer` typecheck cleanly and then fail at runtime
+       in the client bundle. Packages that really are Node-only (`db`, and only for
+       its scripts) opt in with `"types": ["node"]` in their own tsconfig. */
+    "types": []
   }
 }

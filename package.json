@@ -10,7 +10,8 @@
     "pnpm": ">=11.0.0"
   },
   "scripts": {
-    "setup": "pnpm db:migrate && pnpm db:seed",
+    "//db:setup": "NOT named `setup`: pnpm has a built-in `setup` command that rewrites your shell profile, and built-ins win over scripts. A README saying `pnpm setup` would have sent every reader somewhere unexpected.",
+    "db:setup": "pnpm db:migrate && pnpm db:seed",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "start": "turbo run start",

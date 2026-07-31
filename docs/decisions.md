@@ -269,6 +269,50 @@ inline during seeding is how they drift. One `summarizeReviews()` function produ
 the seed calls it, and a unit test asserts the invariant holds for every seeded stay —
 so the denormalization is checked rather than trusted.
 
+### Relative imports carry their `.ts` extension, repo-wide
+
+`moduleResolution: bundler` lets an import be extensionless, and Next is happy with it.
+Node's ESM resolver is not: `packages/db` is executed by bare `node` for migrate, seed and
+reset, and it pulls `packages/schemas` in behind it, so both packages need real extensions
+or the scripts do not start. The rule is applied everywhere rather than only where it is
+currently load-bearing, because a convention that holds in two packages out of six is one
+someone will violate the first time they add a script.
+
+**Alternative rejected.** `tsx` as a dev dependency, so extensionless imports keep working
+under Node. That is a build tool bought to paper over a spec-compliance gap, on a runtime
+that already executes TypeScript natively.
+
+### Migration files are renamed off drizzle's codenames
+
+`drizzle-kit generate` names its output things like `0000_curious_fallen_one.sql`. The
+file is renamed to `0000_initial_schema.sql` and the `tag` in `meta/_journal.json` updated
+to match. A migration list is read during incidents, and `0003_flowery_ultron` does not
+say what it did.
+
+### Deviation logged: the setup script is `db:setup`, not `setup`
+
+`AGENTS.md` and the kickoff prompt both spell this command `pnpm setup`. It cannot be
+called that. `pnpm setup` is a **built-in pnpm command** that writes `PNPM_HOME` into the
+reader's shell profile, and built-ins take precedence over package scripts — so a README
+instructing someone to run `pnpm setup` would not seed a database, it would edit their
+`.zshrc`. (`pnpm run setup` would reach the script, but a name that only works when
+spelled the long way is a trap, not a command.)
+
+The script therefore sits in the existing `db:` namespace, where nothing can shadow it.
+Same intent as the brief, different four characters.
+
+### `:remote` variants assert the target rather than aliasing it
+
+`getDbConfig()` falls back to the local file when `CALATOR_DB_URL` is unset — the right
+default for a fresh clone, and a trap for a deploy step whose environment failed to load,
+which would migrate and seed a throwaway file inside the container and report success.
+`migrate:remote` and `seed:remote` pass `--remote`, which exits non-zero on a local URL.
+`reset` asserts the mirror image and refuses to run against anything else, because it
+deletes the database rather than updating it.
+
+**Alternative rejected.** Making them plain aliases of `migrate` and `seed`. Two names for
+one behaviour teaches the reader that the distinction is enforced somewhere, and it is not.
+
 ## Releases
 
 ### `scripts/release.mjs` instead of `semantic-release`
@@ -293,6 +337,15 @@ Folding the release into the previous commit rewrites that commit's hash — and
 changelog entry just written cites the hash. The first thing the release would do is
 falsify its own record. So `release.mjs` has no `--amend`, and the tag points at a
 `chore(release): vX.Y.Z` commit whose tree contains the changelog describing it.
+
+### Rewrite history before you tag, never after
+
+The changelog cites commit hashes, which makes it a hostage to any rewrite of the
+commits it describes. Stripping a trailer from the history invalidated the `v0.1.0`
+entry the moment it ran, and repairing it meant a second pass over the same commits.
+The rule that falls out: history surgery happens while the range is still untagged.
+Once a tag exists, the honest options are "leave it" or "cut a new version", not
+"quietly re-point the old one".
 
 ### Pre-1.0, a breaking change bumps the minor
 

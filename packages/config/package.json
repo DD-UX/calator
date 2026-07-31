@@ -29,5 +29,8 @@
     "eslint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:"
+  },
+  "scripts": {
+    "lint": "eslint . --cache --cache-location .eslintcache"
   }
 }

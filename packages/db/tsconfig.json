@@ -1,5 +1,17 @@
 {
   "extends": "@calator/config/tsconfig/library.json",
-  "include": ["src/**/*.ts"],
+  "compilerOptions": {
+    /**
+     * `library.json` sets `types: []` on purpose — `schemas` and `sdk` are bundled into
+     * the browser, where ambient Node typings would let `process.env` typecheck and then
+     * fail at runtime.
+     *
+     * `db` is the exception that proves it: it runs only in Node (route handlers, the
+     * migrate/seed CLIs), so it opts back in here, one workspace at a time, rather than
+     * the base config handing Node globals to everyone.
+     */
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "drizzle.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

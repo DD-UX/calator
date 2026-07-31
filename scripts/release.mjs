@@ -221,7 +221,10 @@ function parseArgs(argv) {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--dry-run') options.dryRun = true;
+    // `--` is the conventional end-of-options marker, and older pnpm required it to
+    // forward arguments to a script. Rejecting it turns muscle memory into a stack trace.
+    if (arg === '--') continue;
+    else if (arg === '--dry-run') options.dryRun = true;
     else if (arg === '--title') options.title = argv[(i += 1)] ?? null;
     else if (arg === '--as') options.as = argv[(i += 1)] ?? null;
     else throw new Error(`Unknown argument: ${arg}`);

@@ -104,8 +104,17 @@ export function Calendar({
           // This is deliberately not DISABLED_NATIVE: that constant fills the control with
           // `bg-surface-sunken`, which is right for a standalone button and wrong for a
           // dense grid, where 30 filled cells become the loudest thing on screen. The
-          // muting here is carried by the cell (`text-ink-subtle`); what the button owes
-          // is only to stop reacting.
+          // muting is carried by the cell (`text-ink-subtle`); what the button owes is to
+          // stop reacting AND to get out of the way of the cell's ink.
+          //
+          // That second half is `text-inherit`, and it is not optional: an inherited colour
+          // always loses to a declaration on the element itself, so the `text-ink` asserted
+          // above kept the numeral at full strength and a blocked date read as bookable
+          // regardless of what the cell said. Exactly the mistake `selected` makes below,
+          // for exactly the same reason — hence the same shape of fix, keyed on the cell's
+          // `data-disabled` rather than on the button's native `:disabled`, so that ONE
+          // element owns colour for a day and the button never competes with it.
+          'group-data-[disabled=true]:text-inherit',
           'disabled:cursor-not-allowed disabled:hover:bg-transparent',
         ),
         /**

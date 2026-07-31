@@ -15,15 +15,43 @@ export default meta;
 
 type Story = StoryObj<typeof Calendar>;
 
+/**
+ * Every dated story is pinned to ONE month and builds its dates out of it.
+ *
+ * Not a tidiness preference. A story that seeds a date but does not pin the view opens on
+ * TODAY's month with everything it wants to demonstrate scrolled off-screen — and it does
+ * that silently, because a calendar showing no selection looks exactly like a calendar
+ * whose selection is broken. That is not hypothetical: it is how a completely dead
+ * selection style survived review here, and how the disabled-dates story spent its whole
+ * life rendering zero disabled dates.
+ *
+ * `defaultMonth` and not `month`, because `month` is the CONTROLLED prop — passing it
+ * without `onMonthChange` freezes the view and the nav arrows become decoration.
+ */
+const DEMO_YEAR = 2026;
+const DEMO_MONTH_INDEX = 7;
+const DEMO_MONTH = new Date(DEMO_YEAR, DEMO_MONTH_INDEX, 1);
+
+function demoDay(day: number) {
+  return new Date(DEMO_YEAR, DEMO_MONTH_INDEX, day);
+}
+
 export const Default: Story = {
   render: () => <Calendar />,
 };
 
 export const SingleSelection: Story = {
   render: function SingleSelectionStory() {
-    const [selected, setSelected] = useState<Date | undefined>(new Date(2026, 7, 15));
+    const [selected, setSelected] = useState<Date | undefined>(demoDay(15));
 
-    return <Calendar mode="single" selected={selected} onSelect={setSelected} />;
+    return (
+      <Calendar
+        mode="single"
+        defaultMonth={DEMO_MONTH}
+        selected={selected}
+        onSelect={setSelected}
+      />
+    );
   },
 };
 
@@ -32,8 +60,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export const RangeSelection: Story = {
   render: function RangeSelectionStory() {
     const [selected, setSelected] = useState<DateRange | undefined>({
-      from: new Date(2026, 7, 10),
-      to: new Date(2026, 7, 17),
+      from: demoDay(10),
+      to: demoDay(17),
     });
 
     // Half-open `[checkIn, checkOut)`: the difference IS the night count, with no `+ 1`.
@@ -51,7 +79,7 @@ export const RangeSelection: Story = {
         */}
         <Calendar
           mode="range"
-          defaultMonth={new Date(2026, 7, 1)}
+          defaultMonth={DEMO_MONTH}
           selected={selected}
           onSelect={setSelected}
         />
@@ -77,17 +105,18 @@ export const WithDisabledDates: Story = {
     const [selected, setSelected] = useState<DateRange | undefined>();
 
     const disabledDates = [
-      new Date(2026, 7, 5),
-      new Date(2026, 7, 12),
-      new Date(2026, 7, 19),
-      new Date(2026, 7, 26),
-      { from: new Date(2026, 7, 14), to: new Date(2026, 7, 16) },
+      demoDay(5),
+      demoDay(12),
+      demoDay(19),
+      demoDay(26),
+      { from: demoDay(14), to: demoDay(16) },
     ];
 
     return (
       <div className="flex flex-col gap-4">
         <Calendar
           mode="range"
+          defaultMonth={DEMO_MONTH}
           selected={selected}
           onSelect={setSelected}
           disabled={disabledDates}
@@ -108,8 +137,11 @@ export const Today: Story = {
     return (
       <div className="flex flex-col gap-4">
         <Calendar mode="single" selected={selected} onSelect={setSelected} />
-        <p className="text-ink-muted text-sm">
-          Today’s date is highlighted with a raised surface background.
+        <p className="text-ink-muted max-w-sm text-sm">
+          Today is marked with a ring rather than a fill, so that “this is today” and “you picked
+          this” stay two separate channels — pick today and the accent fill lands inside the ring
+          instead of fighting it. The only story here that is deliberately NOT pinned to a fixed
+          month, because today is the whole subject.
         </p>
       </div>
     );
@@ -127,18 +159,26 @@ export const MultipleMonths: Story = {
 export const WithFooter: Story = {
   render: function WithFooterStory() {
     const [selected, setSelected] = useState<DateRange | undefined>({
-      from: new Date(2026, 7, 10),
-      to: new Date(2026, 7, 17),
+      from: demoDay(10),
+      to: demoDay(17),
     });
 
+    // `round`, not `ceil`. A range that crosses a DST boundary is 7.04 or 6.96 days of real
+    // elapsed time, and `ceil` turns the first of those into 8 nights — an off-by-one that
+    // only appears twice a year and lands on the number the guest is billed for.
     const nights =
       selected?.from && selected?.to
-        ? Math.ceil((selected.to.getTime() - selected.from.getTime()) / (1000 * 60 * 60 * 24))
+        ? Math.round((selected.to.getTime() - selected.from.getTime()) / MS_PER_DAY)
         : 0;
 
     return (
       <div className="flex flex-col gap-4">
-        <Calendar mode="range" selected={selected} onSelect={setSelected} />
+        <Calendar
+          mode="range"
+          defaultMonth={DEMO_MONTH}
+          selected={selected}
+          onSelect={setSelected}
+        />
         <div className="bg-surface-raised rounded-md p-4">
           {selected?.from && selected?.to ? (
             <div className="flex flex-col gap-1">

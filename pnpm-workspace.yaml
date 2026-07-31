@@ -57,6 +57,19 @@ catalog:
   tailwind-merge: ^3.6.0
   # Framer Motion ships as `motion` since v11; `motion/react` is the React entry point.
   motion: ^12.43.0
+  # One `radix-ui` rather than a dozen `@radix-ui/react-*`: Radix now publishes a single
+  # package re-exporting every primitive, which is what shadcn vendors against today. It
+  # also removes the failure mode where two primitives drift onto different versions of
+  # the same internal `@radix-ui/react-primitive` and React sees two contexts.
+  radix-ui: ^1.6.7
+  # Calendar's engine. v9 rewrote the API (v8's `components`/`styles` props are gone), so
+  # the shadcn v8-era Calendar is not transcribable — ours is written against v10's types.
+  react-day-picker: ^10.0.1
+  # Toasts. shadcn retired its own Radix-based toast in favour of sonner, which owns the
+  # stacking, swipe-to-dismiss and `aria-live` region — the three parts most likely to be
+  # got wrong by hand. Fully restyled through `toastOptions.classNames` onto `--cal-*`.
+  sonner: ^2.0.7
+  lucide-react: ^1.28.0
 
   # --- testing ---
   vitest: ^4.1.10
@@ -81,3 +94,4 @@ minimumReleaseAgeExclude:
   - playwright-core@1.62.1
   - playwright@1.62.1
   - vite@8.2.0
+  - lucide-react@1.28.0

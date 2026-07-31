@@ -16,6 +16,19 @@ describe('useAsyncResource', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it('counts the idle first render as a first load, not as an empty result', () => {
+    /*
+     * REGRESSION: keyed on `loading` alone, `isFirstLoad` was false on the render before
+     * `useInitialLoad`'s effect fires. Screens read readiness as `!isFirstLoad && !error`,
+     * so the opening frame of every list was "ready, with nothing in it" — `/stays`
+     * server-rendered "No stays found" on visits that were about to return two dozen.
+     */
+    const { result } = renderHook(() => useAsyncResource(async () => 'stays'));
+
+    expect(result.current.isFirstLoad).toBe(true);
+    expect(result.current.isRefreshing).toBe(false);
+  });
+
   it('resolves to ready and returns the data from load itself', async () => {
     const { result } = renderHook(() => useAsyncResource(async () => 'stays'));
 

@@ -51,7 +51,29 @@ export function StaysContent() {
   // The fetch.
   const resource = useAsyncResource((signal) => getStays(query, signal));
 
-  useInitialLoad(resource.load);
+  /*
+   * KEYED ON THE APPLIED QUERY, AND THAT IS NOT A LOOPHOLE IN THE IMPERATIVE-FIRST RULE.
+   *
+   * REGRESSION this fixed: the load was keyed on nothing, so it ran once on mount and
+   * never again. Every handler here pushes a new URL and returns — so searching,
+   * filtering, sorting and paging all rewrote the address bar while the grid below sat
+   * frozen on the first result set. The page looked broken in the one way a search page
+   * cannot afford to.
+   *
+   * The obvious repair — call `load()` inside each handler — is wrong twice over. It
+   * would fetch the PREVIOUS query, because `load` reads a fetcher that still closes
+   * over the `query` of the render it was created in; and it would miss the back button
+   * entirely, which changes the applied state with no handler running at all. On this
+   * page the URL IS the state, so the URL is what the fetch must follow.
+   *
+   * Serialized through `staysQueryToSearchParams` rather than `searchParams.toString()`
+   * so the key is the PARSED query and nothing else: normalized order, defaults filled
+   * in, and anything the schema does not recognise left out. A raw query string would
+   * re-fetch on `?utm_source=`, and would treat `?page=1&q=x` and `?q=x&page=1` as two
+   * different searches. The trip dates are deliberately IN the key — `/api/stays`
+   * filters availability by them, so choosing dates genuinely is a different search.
+   */
+  useInitialLoad(resource.load, [staysQueryToSearchParams(query).toString()]);
 
   // Update the URL with new query state.
   const updateQuery = useCallback(

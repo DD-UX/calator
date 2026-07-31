@@ -91,7 +91,22 @@ export function useAsyncResource<TData>(
     status,
     data,
     error,
-    isFirstLoad: status === ASYNC_STATUS.loading && data === null,
+    /*
+     * `idle` COUNTS AS A FIRST LOAD, and leaving it out was a real defect.
+     *
+     * The first render of every screen happens before `useInitialLoad`'s effect has run,
+     * so the resource is `idle` with no data. Keyed on `loading` alone, `isFirstLoad` was
+     * false there, and consumers compute readiness as `!isFirstLoad && !error` — so the
+     * opening frame of every list was "ready, with zero items". `/stays` server-rendered
+     * "No stays found · 0 stays found" on every visit, including ones about to return
+     * twenty-four results, and only swapped to the skeleton once the effect fired.
+     *
+     * A false empty state is worse than a slow one: it answers a question the app has not
+     * asked yet, and the answer is wrong. `idle` means the request has not been made,
+     * which is precisely what a structural skeleton is for — as the doc on
+     * `AsyncStatusType` already said before this line agreed with it.
+     */
+    isFirstLoad: (status === ASYNC_STATUS.idle || status === ASYNC_STATUS.loading) && data === null,
     isRefreshing: status === ASYNC_STATUS.loading && data !== null,
     load,
   };

@@ -11,9 +11,15 @@
  */
 
 @media print {
-  /* Hide app chrome */
-  header,
-  nav,
+  /*
+   * Hide app chrome. `header` and `nav` are scoped to OUTSIDE the ticket on purpose: the
+   * kit's `CardHeader` renders a `<header>`, so an unscoped rule is a trap that would blank
+   * the top of the ticket the moment someone reaches for the component whose name says it
+   * belongs there. `.no-print` is the opt-out for controls inside the ticket that are
+   * meaningless on paper — the CTAs and the print button itself.
+   */
+  header:not(.confirmation-ticket header),
+  nav:not(.confirmation-ticket nav),
   .no-print {
     display: none !important;
   }
@@ -74,9 +80,17 @@
     color: #666 !important;
   }
 
-  /* Convert relative URLs to absolute (stay detail links) */
+  /*
+   * A relative href printed as `(/stays/alfama-tile-house)` is a dead end on paper, so the
+   * origin goes in front of it. `--print-origin` is published by `usePrintOrigin()` from
+   * `window.location.origin` rather than written here, because this app answers on
+   * localhost, on a new preview domain per branch, and in production — a host spelled out
+   * in a stylesheet would be wrong on two of the three and look authoritative on all of
+   * them. The empty fallback degrades to the bare path, which is merely incomplete rather
+   * than misleading.
+   */
   .confirmation-ticket a[href^='/']::after {
-    content: ' (https://calator.app' attr(href) ')';
+    content: ' (' var(--print-origin, '') attr(href) ')';
   }
 
   /* Preserve images */

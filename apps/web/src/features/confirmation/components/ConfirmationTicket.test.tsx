@@ -125,6 +125,18 @@ describe('ConfirmationTicket', () => {
     expect(writeTextSpy).toHaveBeenCalledWith('CAL-ABC123');
   });
 
+  it('links the stay name, which is the only anchor that survives onto paper', () => {
+    // The CTAs are `.no-print`, so if the stay's name were plain text the print
+    // stylesheet's "print each link's destination" rule would have nothing to act on and
+    // the paper would name a place with no way to reach it.
+    render(<ConfirmationTicket booking={MOCK_BOOKING} guestName="Test Guest" />);
+
+    expect(screen.getByRole('link', { name: 'Test Stay' })).toHaveAttribute(
+      'href',
+      '/stays/test-stay',
+    );
+  });
+
   it('shows "night" singular for one night stay', () => {
     const oneNightBooking = {
       ...MOCK_BOOKING,

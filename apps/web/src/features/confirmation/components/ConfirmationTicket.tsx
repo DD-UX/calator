@@ -12,7 +12,9 @@ import { FlexItem } from '@calator/ui/components/FlexItem';
 
 import { MoneyText } from '~/features/common/components/MoneyText.tsx';
 import { ROUTES } from '~/features/common/constants/routes.constants.ts';
-import { formatDateLong } from '~/features/common/helpers/date.helpers.ts';
+import { formatDateLongParts } from '~/features/common/helpers/date.helpers.ts';
+
+import { usePrintOrigin } from '../hooks/usePrintOrigin.ts';
 
 /**
  * The eTicket confirmation — a keepable, printable travel document modelled on a real
@@ -28,7 +30,15 @@ export interface ConfirmationTicketProps {
 }
 
 export function ConfirmationTicket({ booking, guestName }: ConfirmationTicketProps) {
+  // Tells the print stylesheet which host this ticket was printed from, so the stay link
+  // survives onto paper as somewhere a reader can actually go.
+  usePrintOrigin();
+
   const nights = nightsBetween(booking.checkIn, booking.checkOut);
+  // Asked for as parts, not split out of a formatted string: `en-IE` renders
+  // "Wed 10 June 2026" with no comma, so splitting on one left the big line blank.
+  const checkIn = formatDateLongParts(booking.checkIn);
+  const checkOut = formatDateLongParts(booking.checkOut);
   const imageUrl = booking.stay.images[0] ?? 'https://picsum.photos/seed/default/400/300';
 
   const handleCopyCode = async () => {
@@ -74,12 +84,8 @@ export function ConfirmationTicket({ booking, guestName }: ConfirmationTicketPro
               <div className="text-ink-muted text-xs font-semibold tracking-wide uppercase">
                 Check-in
               </div>
-              <div className="text-ink text-2xl font-bold">
-                {formatDateLong(booking.checkIn).split(', ')[1]}
-              </div>
-              <div className="text-ink-muted text-sm">
-                {formatDateLong(booking.checkIn).split(', ')[0]}
-              </div>
+              <div className="text-ink text-2xl font-bold">{checkIn.date}</div>
+              <div className="text-ink-muted text-sm">{checkIn.weekday}</div>
               <div className="text-ink-muted text-sm">from 15:00</div>
             </FlexItem>
 
@@ -97,19 +103,30 @@ export function ConfirmationTicket({ booking, guestName }: ConfirmationTicketPro
               <div className="text-ink-muted text-xs font-semibold tracking-wide uppercase">
                 Check-out
               </div>
-              <div className="text-ink text-2xl font-bold">
-                {formatDateLong(booking.checkOut).split(', ')[1]}
-              </div>
-              <div className="text-ink-muted text-sm">
-                {formatDateLong(booking.checkOut).split(', ')[0]}
-              </div>
+              <div className="text-ink text-2xl font-bold">{checkOut.date}</div>
+              <div className="text-ink-muted text-sm">{checkOut.weekday}</div>
               <div className="text-ink-muted text-sm">until 11:00</div>
             </FlexItem>
           </FlexItem>
 
           {/* Stay details below the trip block */}
           <FlexItem direction="col" gap="xs" className="mt-6">
-            <h3 className="text-ink text-xl font-semibold">{booking.stay.name}</h3>
+            {/*
+              The stay's name is a LINK, and on paper that is the whole point. Every other
+              anchor on this ticket is a control — "Back to stays", "Print" — and controls
+              are `.no-print`, so without this one the print stylesheet's rule for printing
+              a destination after each link would be machinery that never fires. This is
+              also the only destination a reader holding the paper could actually want:
+              the place they are going.
+            */}
+            <h3 className="text-xl font-semibold">
+              <Link
+                href={ROUTES.stay(booking.stay.slug)}
+                className="text-ink hover:text-accent transition-colors"
+              >
+                {booking.stay.name}
+              </Link>
+            </h3>
             <p className="text-ink-muted text-sm">
               {booking.stay.city}, {booking.stay.country}
             </p>

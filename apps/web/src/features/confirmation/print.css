@@ -11,47 +11,55 @@
  */
 
 @media print {
-  /* Hide everything except the ticket */
-  body > *:not(.confirmation-ticket-page) {
-    display: none !important;
-  }
-
-  /* Hide interactive elements within the ticket */
+  /* Hide app chrome */
+  header,
+  nav,
   .no-print {
     display: none !important;
   }
 
-  /* Reset to print-safe colors */
-  .confirmation-ticket-page {
+  /* Reset body and page */
+  body {
     margin: 0;
     padding: 0;
-    background: white;
+    background: white !important;
+  }
+
+  .confirmation-ticket-page {
+    margin: 0;
+    padding: 1cm;
+    background: white !important;
   }
 
   .confirmation-ticket {
     /* Flatten depth to borders */
     box-shadow: none !important;
-    border: 1px solid #000 !important;
+    border: 2px solid #000 !important;
     background: white !important;
     color: #000 !important;
+    max-width: 100%;
   }
 
   /* Force all text to black */
+  .confirmation-ticket,
   .confirmation-ticket * {
     color: #000 !important;
+  }
+
+  /* Reset backgrounds but preserve code block */
+  .confirmation-ticket * {
     background: transparent !important;
+  }
+
+  .confirmation-ticket code {
+    border: 1px solid #000 !important;
+    background: #f5f5f5 !important;
+    padding: 0.5rem 1rem;
   }
 
   /* Preserve dividers */
   .confirmation-ticket [class*='border'] {
     border-color: #000 !important;
-  }
-
-  /* Keep the confirmation code readable */
-  .confirmation-ticket code {
-    border: 1px solid #000 !important;
-    background: #f5f5f5 !important;
-    padding: 0.5rem 1rem;
   }
 
   /* Make links visible and print their destinations */

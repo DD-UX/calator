@@ -36,7 +36,9 @@ export function AppHeader() {
         align="center"
         justify="between"
         gap="md"
-        className="mx-auto w-full max-w-6xl px-4 py-3 sm:px-6"
+        // Height from the published token rather than from padding, so the sticky
+        // booking panel can offset by a number this header actually agrees to.
+        className="mx-auto h-[calc(var(--app-header-height)-1px)] w-full max-w-6xl px-4 sm:px-6"
       >
         <h1 lang="ro" className="text-ink font-display text-xl font-semibold tracking-tight">
           <Link

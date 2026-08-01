@@ -169,8 +169,17 @@ export function StayDetailsBookingPanel({
 
   return (
     <>
-      {/* Desktop: the fields are always on screen, beside the content. */}
-      <div className="bg-surface border-border-subtle sticky top-4 hidden h-fit rounded-xl border p-6 shadow-lg lg:block">
+      {/*
+       * Desktop: the fields are always on screen, beside the content.
+       *
+       * The offset clears the app header rather than guessing at it. Both elements stick to
+       * the top of the same viewport, and the header wins on z-index — so `top-4` did not
+       * put the panel 16px from the top, it put the top 49px of the panel (its price, the
+       * first thing a traveller looks for) permanently underneath the header. The height is
+       * published once as `--app-header-height` in `globals.css` and read by both sides;
+       * `+1rem` is the breathing room the panel was always asking for.
+       */}
+      <div className="bg-surface border-border-subtle sticky top-[calc(var(--app-header-height)+1rem)] hidden h-fit rounded-xl border p-6 shadow-lg lg:block">
         <FlexItem direction="col" gap="lg">
           <MoneyText
             cents={nightlyPriceCents}

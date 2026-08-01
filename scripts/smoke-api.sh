@@ -293,6 +293,25 @@ req GET '/stays?pageSize=5' > /dev/null
 check 'GET /api/stays?pageSize=5 → honours pageSize' true "$(json 'body.items.length === 5 && body.pageSize === 5')"
 check 'GET /api/stays → ids are unique on a page' true "$(json 'new Set(body.items.map((s) => s.id)).size === body.items.length')"
 
+# A page is a WINDOW ONTO the catalogue, not a copy of it. The envelope checks above
+# would all pass on a handler that answered every request with the same twelve rows and
+# a `page` field it simply echoed back — which is exactly what "pagination" looks like
+# when the paging lives in the client. Two pages, no overlap, one total is the assertion
+# that cannot be satisfied that way.
+req GET '/stays?page=1&pageSize=6' > /dev/null
+PAGE_ONE_IDS="$(json 'body.items.map((s) => s.id).join(",")')"
+PAGE_ONE_TOTAL="$(json 'body.total')"
+
+req GET '/stays?page=2&pageSize=6' > /dev/null
+check 'GET /api/stays?page=2 → holds none of page 1' true "$(json "body.items.length === 6 && body.items.every((s) => !'${PAGE_ONE_IDS}'.split(',').includes(s.id))")"
+check 'GET /api/stays?page=2 → counts the same collection' "$PAGE_ONE_TOTAL" "$(json 'body.total')"
+
+# Past the end is a FACT, not a failure: there is no page 999, and saying so with an
+# empty list plus the true total lets a client render "no more results" without having
+# to tell an error apart from an answer.
+check 'GET /api/stays?page=999 → 200' 200 "$(req GET '/stays?page=999')"
+check 'GET /api/stays?page=999 → an empty page, not an error' true "$(json 'Array.isArray(body.items) && body.items.length === 0 && body.total > 0')"
+
 req GET '/stays?sort=price_asc&pageSize=8' > /dev/null
 check 'GET /api/stays?sort=price_asc → ascending' true "$(json 'body.items.every((s, i, a) => i === 0 || a[i - 1].nightlyPriceCents <= s.nightlyPriceCents)')"
 

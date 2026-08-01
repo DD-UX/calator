@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 
+import '~/features/confirmation/print.css';
+
 import { ConfirmationContent } from '~/features/confirmation/components/ConfirmationContent.tsx';
 
 interface PageProps {

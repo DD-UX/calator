@@ -1,0 +1,90 @@
+/**
+ * Print stylesheet for the eTicket confirmation.
+ *
+ * The print output always uses classic-ink treatment regardless of active theme — a neon
+ * ticket wastes toner and reads wrong on paper. Hides app chrome (header, theme toggle,
+ * CTAs, print button itself) and prints ONLY the ticket card: white background, ink text,
+ * borders where depth was, images allowed, fitting one A4/Letter page.
+ *
+ * Links stay legible: underlined in ink, with their destination printed after the text via
+ * `a[href]::after` as an ABSOLUTE URL (relative hrefs resolved against the app's public base).
+ */
+
+@media print {
+  /* Hide everything except the ticket */
+  body > *:not(.confirmation-ticket-page) {
+    display: none !important;
+  }
+
+  /* Hide interactive elements within the ticket */
+  .no-print {
+    display: none !important;
+  }
+
+  /* Reset to print-safe colors */
+  .confirmation-ticket-page {
+    margin: 0;
+    padding: 0;
+    background: white;
+  }
+
+  .confirmation-ticket {
+    /* Flatten depth to borders */
+    box-shadow: none !important;
+    border: 1px solid #000 !important;
+    background: white !important;
+    color: #000 !important;
+  }
+
+  /* Force all text to black */
+  .confirmation-ticket * {
+    color: #000 !important;
+    background: transparent !important;
+  }
+
+  /* Preserve dividers */
+  .confirmation-ticket [class*='border'] {
+    border-color: #000 !important;
+  }
+
+  /* Keep the confirmation code readable */
+  .confirmation-ticket code {
+    border: 1px solid #000 !important;
+    background: #f5f5f5 !important;
+    padding: 0.5rem 1rem;
+  }
+
+  /* Make links visible and print their destinations */
+  .confirmation-ticket a {
+    text-decoration: underline !important;
+    color: #000 !important;
+  }
+
+  .confirmation-ticket a[href]::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.75em;
+    color: #666 !important;
+  }
+
+  /* Convert relative URLs to absolute (stay detail links) */
+  .confirmation-ticket a[href^='/']::after {
+    content: ' (https://calator.app' attr(href) ')';
+  }
+
+  /* Preserve images */
+  .confirmation-ticket img {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Ensure single page */
+  .confirmation-ticket {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Remove any transforms that could shift content off-page */
+  .confirmation-ticket * {
+    transform: none !important;
+  }
+}

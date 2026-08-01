@@ -30,8 +30,8 @@ suppress and the palette survives JavaScript being off.</sub>
 
 ## Quick start
 
-Local development needs **no env file and no external service**. The database is a
-single local file. Turso appears only in the deploy runbook.
+Local development needs **no env file, no account and no external service**. The database
+is a single file on disk, created on first run. Nothing here touches the network.
 
 ```bash
 nvm use            # Node 24 (pinned in .nvmrc)
@@ -73,6 +73,37 @@ in as many words — a mock dressed up as auth would be the one dishonest thing 
   the header count and `/favorites` all follow; un-save from `/favorites` and go _back_ —
   the heart stays off, which is not free and has a spec holding it down.
 
+### Optional: run it against Turso instead
+
+Nothing above needs this — it is here because the same code runs both ways and it costs
+two variables to prove it. `packages/db` picks its world from the environment: with
+nothing set it opens the local file, and with `CALATOR_DB_URL` set it speaks to a hosted
+libSQL database through the same driver. No code changes, no build flag.
+
+```bash
+export CALATOR_DB_URL=libsql://calator-<org>.turso.io
+export CALATOR_DB_AUTH_TOKEN=<token>
+
+pnpm db:migrate    # both scripts follow the exported URL
+pnpm db:seed       # warns first: "seeding a REMOTE database"
+pnpm dev           # the app now reads and writes that database
+```
+
+| Variable                                                  | Effect                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| _(none)_                                                  | `file:db/calator.db` at the repo root — the default           |
+| `CALATOR_DB_URL` + `CALATOR_DB_AUTH_TOKEN`                | that libSQL database instead                                  |
+| `CALATOR_TURSO_DATABASE_URL` + `CALATOR_TURSO_AUTH_TOKEN` | the names Vercel's Marketplace injects, honoured as fallbacks |
+
+Two things to know before you do it. **Presence, not truthiness** decides: `CALATOR_DB_URL=""`
+counts as set, because a deploy that reads an empty string as "unset" writes to a
+throwaway file inside a serverless container and loses every booking at the end of the
+request. And **`pnpm showcase` refuses to run** when either URL variable is present — it
+exists to lay down demo data, and `db:seed` replaces every row it touches, so it will not
+aim that at something remote. Use `pnpm dev` for the hosted case, as above.
+
+See [Deploy](#deploy) for the same variables in a Vercel project.
+
 ### Commands
 
 ```bash
@@ -94,7 +125,7 @@ pnpm typecheck               # tsc --noEmit
 
 pnpm db:setup                # migrate + seed (destructive on a second run — see above)
 pnpm db:generate             # drizzle-kit: diff schema → new migration
-pnpm db:migrate / db:seed    # local file DB — these read NO env files
+pnpm db:migrate / db:seed    # read NO env files; follow CALATOR_DB_URL if you export it
 pnpm db:reset                # delete the local file, migrate, seed (refuses a remote URL)
 pnpm db:studio               # inspect data
 pnpm db:migrate:remote       # Turso — reads .env.turso, and only .env.turso
@@ -347,9 +378,14 @@ which are honoured as fallbacks):
 
 Two guardrails worth knowing about. `db:reset` deletes the database file only when the URL
 starts with `file:`; against a remote it degrades to migrate + seed, so there is no
-sequence of arguments that unlinks production. And the local scripts read **no** env files
-at all — remote work is always the `:remote` variant, always explicit, so a stray export
-in a shell cannot silently point a seed at the hosted database.
+sequence of arguments that unlinks production.
+
+And the local scripts read **no env files** — only the `:remote` variants load
+`.env.turso`, so a file left in the repo cannot redirect a seed on its own. An **exported**
+variable is a different matter and deliberately still works, because that is the escape
+hatch [above](#optional-run-it-against-turso-instead); what it cannot do is happen
+quietly. `db:seed` prints `WARNING: seeding a REMOTE database: <url>` before it writes,
+and `pnpm showcase` refuses outright.
 
 ---
 

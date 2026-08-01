@@ -166,6 +166,31 @@ describe('DropdownMenu', () => {
     expect(selectedItem).toBe(''); // onSelect should not have fired
   });
 
+  it('lets a navigation row stay a real link while still being a menu item', async () => {
+    // WHY: a row that navigates must keep its href — middle-click, open-in-new-tab and
+    // the announced destination all live there, and a `div` with an onSelect that pushes
+    // a route looks the same while having none of them. `asChild` is what buys that, and
+    // Radix must still stamp the role onto the anchor so arrow keys keep reaching it.
+    const user = userEvent.setup();
+
+    render(
+      <DropdownMenu>
+        <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem asChild>
+            <a href="/reviews">My Reviews</a>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+
+    const row = screen.getByRole('menuitem', { name: 'My Reviews' });
+    expect(row.tagName).toBe('A');
+    expect(row).toHaveAttribute('href', '/reviews');
+  });
+
   it('renders separator and label', async () => {
     const user = userEvent.setup();
 

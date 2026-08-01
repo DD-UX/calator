@@ -2,7 +2,7 @@
 
 import type { PropsWithChildren } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
+import { DropdownMenu as DropdownMenuPrimitive, Slot } from 'radix-ui';
 
 import type { OverlayOpenProps } from '../overlay/openState.tsx';
 import { cn } from '../../lib/cn.ts';
@@ -104,6 +104,11 @@ export function DropdownMenuContent({
 export interface DropdownMenuItemProps extends PropsWithChildren {
   onSelect?: (event: Event) => void;
   disabled?: boolean;
+  /**
+   * Render the caller's element instead of our `div`, keeping the row styling and the
+   * `menuitem` role. This is how a navigation row stays an `<a href>`.
+   */
+  asChild?: boolean;
   className?: string;
 }
 
@@ -112,14 +117,26 @@ export interface DropdownMenuItemProps extends PropsWithChildren {
  *
  * TAP preset: menu rows own their hover language (hover → accent-soft), so only
  * tap compression, no hover scale.
+ *
+ * `asChild` swaps our `div` for a Slot, so a caller can pass a router `<Link>` and get a
+ * row that is a REAL anchor — navigable with a middle click, openable in a new tab,
+ * announced with its destination — while Radix still stamps `role="menuitem"` onto it
+ * and keeps it in the arrow-key ring. The alternative, a `div` that calls `router.push`
+ * from `onSelect`, looks identical and quietly deletes all of that. Same
+ * `motion.create(Slot.Root)` construction as `Button` (see its note on why the unified
+ * `radix-ui` package makes it `Slot.Root`), so a slotted row presses like a native one.
  */
+const MotionSlot = motion.create(Slot.Root);
+
 export function DropdownMenuItem({
   onSelect,
   disabled,
+  asChild,
   className,
   children,
 }: DropdownMenuItemProps) {
   const tapPreset = useTapPreset(disabled);
+  const Component = asChild ? MotionSlot : MotionDiv;
 
   const itemProps: Record<string, unknown> = {};
   if (onSelect !== undefined) itemProps.onSelect = onSelect;
@@ -127,7 +144,7 @@ export function DropdownMenuItem({
 
   return (
     <DropdownMenuPrimitive.Item {...itemProps} asChild>
-      <MotionDiv
+      <Component
         className={cn(
           'text-ink relative flex min-h-10 cursor-pointer items-center rounded-lg px-3 py-2 text-sm transition-colors outline-none select-none',
           'hover:bg-accent-soft hover:text-ink',
@@ -138,7 +155,7 @@ export function DropdownMenuItem({
         {...tapPreset}
       >
         {children}
-      </MotionDiv>
+      </Component>
     </DropdownMenuPrimitive.Item>
   );
 }

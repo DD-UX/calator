@@ -69,15 +69,27 @@ export const WithDisabledItem: Story = {
 };
 
 export const TheUserMenu: Story = {
-  name: 'The User Menu (Wave C needs)',
+  name: 'The User Menu',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The two navigation rows are `asChild` anchors, so they keep their href — middle-clickable, openable in a new tab, announced with a destination — while Radix still gives them `role="menuitem"`. Only the row that performs an action is a plain item.',
+      },
+    },
+  },
   render: () => (
     <DropdownMenu defaultOpen>
       <DropdownMenuTrigger asChild>
         <Button>Maya Santos</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuItem>My Reviews</DropdownMenuItem>
-        <DropdownMenuItem>Favorites</DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href="#reviews">My Reviews</a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href="#favorites">Favorites</a>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem>Log out</DropdownMenuItem>
       </DropdownMenuContent>

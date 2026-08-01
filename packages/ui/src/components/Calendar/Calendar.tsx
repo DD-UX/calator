@@ -197,7 +197,35 @@ export function Calendar({
         // is needed, and the `aria-disabled:` one that used to be here matched nothing:
         // v10 marks the cell with `data-disabled="true"` and the button with the native
         // `disabled` attribute, never with `aria-disabled`.
-        disabled: cn('text-ink-subtle', 'hover:bg-transparent', 'cursor-not-allowed'),
+        //
+        // The rule below exists because muting alone was measured saying two different
+        // things in one voice: a night that is SOLD OUT and a square that merely belongs
+        // to the previous month both resolved to `text-ink-subtle` — rgb(120,101,87),
+        // identical to the pixel. On a page whose entire job is choosing dates, the one
+        // fact the grid owes you is which nights you cannot have, and it was announcing
+        // that in the same breath as "this box is padding".
+        //
+        // A line through the numeral is the distinction, and it is deliberately not a
+        // second colour: colour in this grid is already carrying selection, range, today
+        // and de-emphasis, and a fifth hue would be one more rung on a specificity ladder
+        // the comments above are at pains to keep short. It is also the convention every
+        // booking site has trained people on, which is worth more here than novelty.
+        //
+        // Gated on `:not([data-outside])` because an outside day is not making a claim
+        // about availability — July's tail is greyed for being July, and striking it
+        // through would assert that those nights are taken when the grid simply is not
+        // talking about them yet.
+        //
+        // The decoration is aimed at the BUTTON, not left on the cell, for the same
+        // reason `text-inherit` is needed above: `<button>` is an inline-block, and CSS
+        // does not propagate text decoration into atomic inline-level descendants. Set on
+        // the `<td>` it would paint a line through nothing at all.
+        disabled: cn(
+          'text-ink-subtle',
+          'not-data-outside:[&_button]:line-through',
+          'hover:bg-transparent',
+          'cursor-not-allowed',
+        ),
         hidden: 'invisible',
         ...classNames,
       }}

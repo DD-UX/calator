@@ -21,12 +21,18 @@ import {
 } from '@calator/ui/components/Sheet';
 import { useMediaQuery } from '@calator/ui/hooks/useMediaQuery';
 
+import type { TripParamsType } from '~/features/common/helpers/search-params.helpers.ts';
 import type { AsyncResourceType } from '~/features/common/types/async-resource.types.ts';
 import type { TripRangeType } from '~/features/stay-details/types/trip.types.ts';
 import { MoneyText } from '~/features/common/components/MoneyText.tsx';
 import { ROUTES } from '~/features/common/constants/routes.constants.ts';
 import { toLocalDate } from '~/features/common/helpers/date.helpers.ts';
-import { readTripParams, withTripParams } from '~/features/common/helpers/search-params.helpers.ts';
+import {
+  mergeTripParams,
+  readTripParams,
+  toTripParams,
+  withTripParams,
+} from '~/features/common/helpers/search-params.helpers.ts';
 
 import { StayDetailsBookingFields } from './StayDetailsBookingFields.tsx';
 
@@ -107,13 +113,10 @@ export function StayDetailsBookingPanel({
     [checkIn, checkOut, nightlyPriceCents, cleaningFeeCents],
   );
 
-  const checkoutHref = useMemo(() => {
-    const trip: Record<string, string> = { guests: guests.toString() };
-    if (checkIn) trip.checkIn = checkIn;
-    if (checkOut) trip.checkOut = checkOut;
-
-    return withTripParams(ROUTES.checkout(slug), trip);
-  }, [slug, checkIn, checkOut, guests]);
+  const checkoutHref = useMemo(
+    () => withTripParams(ROUTES.checkout(slug), toTripParams(checkIn, checkOut, guests)),
+    [slug, checkIn, checkOut, guests],
+  );
 
   const canBook = Boolean(price && price.nights > 0 && guests > 0 && guests <= maxGuests);
 
@@ -137,9 +140,34 @@ export function StayDetailsBookingPanel({
     ];
   }, [availability]);
 
+  /*
+   * The URL is written at the moment the trip changes, not watched into place by an effect.
+   * The change and the write are one event; an effect would turn them into two and make the
+   * address bar a thing that eventually catches up.
+   *
+   * `window.history.replaceState` and NOT `router.push`/`replace`: Next patches the native
+   * history API into its own router, so `usePathname`/`useSearchParams` stay in step while
+   * the server component is left alone. `router.replace` would fetch the RSC payload again
+   * on every calendar click — a network request per tap to change nothing the server owns.
+   * `replace` and not `push` because assembling a trip is editing this page, not visiting
+   * six of them; picking a range alone fires twice, and the back button should leave the
+   * stay rather than rewind the traveller through their own second thoughts.
+   */
+  function syncTripToUrl(trip: TripParamsType) {
+    const query = mergeTripParams(window.location.search, trip);
+
+    window.history.replaceState(null, '', query ? `?${query}` : window.location.pathname);
+  }
+
   function handleRangeChange({ checkIn: from, checkOut: to }: TripRangeType) {
     setCheckIn(from);
     setCheckOut(to);
+    syncTripToUrl(toTripParams(from, to, guests));
+  }
+
+  function handleGuestsChange(next: number) {
+    setGuests(next);
+    syncTripToUrl(toTripParams(checkIn, checkOut, next));
   }
 
   /*
@@ -162,7 +190,7 @@ export function StayDetailsBookingPanel({
         price={price}
         numberOfMonths={numberOfMonths}
         onRangeChange={handleRangeChange}
-        onGuestsChange={setGuests}
+        onGuestsChange={handleGuestsChange}
       />
     );
   }

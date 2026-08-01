@@ -15,6 +15,7 @@
     "@calator/db": "workspace:*",
     "@calator/schemas": "workspace:*",
     "@playwright/test": "catalog:",
+    "drizzle-orm": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:"
   }

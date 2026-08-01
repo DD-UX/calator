@@ -180,7 +180,7 @@ export function StaysContent() {
           <FlexItem align="center" className="flex-wrap gap-4">
             {resource.isFirstLoad && <p className="text-ink-muted text-sm">Loading stays…</p>}
             {isReady && (
-              <p className="text-ink-muted text-sm">
+              <p className="text-ink-muted text-xs tracking-wide uppercase">
                 {total} {total === 1 ? 'stay' : 'stays'} found
               </p>
             )}

@@ -84,7 +84,7 @@ export function FavoritesContent() {
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <FlexItem align="center" justify="between" gap="md" className="mb-6 flex-wrap">
         <h2 className="text-ink text-2xl font-semibold">Your Favorites</h2>
-        <p className="text-ink-muted text-sm">
+        <p className="text-ink-muted text-xs tracking-wide uppercase">
           {favorites.length} {favorites.length === 1 ? 'stay' : 'stays'} saved
         </p>
       </FlexItem>

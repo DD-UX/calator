@@ -46,7 +46,7 @@ export function StaysPagination({
 
   return (
     <FlexItem align="center" justify="between" gap="md" className={cn('flex-wrap', className)}>
-      <p role="status" className="text-ink-muted text-sm">
+      <p role="status" className="text-ink-muted text-xs tracking-wide uppercase">
         Showing {startItem}–{endItem} of {total} {total === 1 ? 'stay' : 'stays'}
       </p>
 

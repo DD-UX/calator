@@ -73,7 +73,7 @@ export function StayCard({ stay, trip = {}, className }: StayCardProps) {
           </Badge>
         </FlexItem>
 
-        <p className="text-ink-muted text-sm">
+        <p className="text-ink-muted text-xs tracking-wide uppercase">
           {stay.city}, {stay.country}
         </p>
 

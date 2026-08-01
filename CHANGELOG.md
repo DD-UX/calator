@@ -10,6 +10,82 @@ when a phase lands and the full gate is green.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-08-01 — The account remembers — reviews you wrote, stays you saved, mutations that ask who you are
+
+### Added
+
+- **scripts:** add `pnpm showcase`, the one command to hand a new reader (`cac03da`)
+- **web:** make the lightbox swipeable, findable, and worth opening (`3aa00c6`)
+- **web:** keep the chosen trip in the details URL (`f3fac20`)
+- **stays,favorites:** metadata style treatment and verification (`0bb42e2`)
+- **stays:** add entrance motion to results grid (`3d89a38`)
+- **ui:** add per-type color coding for stay classification (`8f6e217`)
+- **stays:** merge search + sort toolbar, upgrade heart to FAB spec (`2372d68`)
+- **confirmation:** transform confirmation into printable eTicket (`427f80e`)
+- **web:** the header keeps count of what you love (`dfb389b`)
+- **web:** the account chip becomes a menu instead of a takeover (`8eb7794`)
+- **ui:** let a dropdown row keep its href (`11b58d7`)
+- **web:** stay details stops asking strangers to review the place (`72ed681`)
+- **web:** add /reviews, where a review is written from now on (`ffcc234`)
+- **sdk:** reach the review feeds, and tell 401 apart from 403 (`013d45a`)
+- **web:** refuse a review nobody earned (F4) (`e11c6e6`)
+- **web:** serve the three review feeds a signed-in user owns (F3) (`e5cd893`)
+- **schemas:** contract the review world a signed-in user owns (`8b6fb46`)
+- **web:** require a real session for every mutation (F5) (`0b9661d`)
+- **stay-details:** show two months in the booking sheet when they fit (`fba9ed0`)
+- **ui:** add DropdownMenu primitive (`67fda73`)
+- **seed:** add deterministic guest reviews (`70e055d`)
+- **ui:** add Avatar primitive with initials helper (`80c1dc4`)
+- **db:** add guest_reviews table and schema (`6e66588`)
+- **api:** add unauthorized and forbidden error codes (`cb20579`)
+
+### Changed
+
+- **web:** drop the cast that would hide a fifth stay type (`93a00b8`)
+- **web:** ask who you are before asking what you wrote (`4221174`)
+
+### Fixed
+
+- **web:** give the phone back the width the filter rail was holding (`0544553`)
+- **ui:** stop the account menu hiding the page it sits on (`b112f3f`)
+- **ui:** darken the apartment badge until it can be read (`5eb9cc2`)
+- **e2e:** let the first visitor through the gate before booking (`1edebfb`)
+- **stay-details:** stop the native image drag eating the lightbox swipe (`9251fed`)
+- **stay-details:** show one photo on a phone, not five (`42fd758`)
+- **ui:** let a sold-out night look different from a square of filler (`ba868c7`)
+- **stay-details:** end the bar's clearance where the bar itself ends (`e9b046f`)
+- **ui:** darken modal backdrops in both themes, and let consumers place focus (`fb538ef`)
+- **web:** stop the booking panel from sticking underneath the header (`c52506d`)
+- **web:** print the ticket's link against the host it was printed from (`5974b31`)
+- **web:** stop splitting a date on a comma this locale never writes (`8bb0b23`)
+- **confirmation:** correct test mock to match StayModel schema (`743c5e5`)
+- **confirmation:** correct print stylesheet to show ticket content (`46a157c`)
+- **web:** make a trip to review look like a trip, not a table row (`3b9bd8b`)
+- **db:** give the demo user reviews she has already written (`3accbdb`)
+- **web:** stop the review dialog doubling its own gutter (`3102d37`)
+- **ui:** put a dialog's actions where the pointer already is (`9073f83`)
+- **web:** let a state block sit at the depth it is actually at (`8530326`)
+- **web:** name the review trigger after the stay it belongs to (`8384ccd`)
+- **web:** answer 400 to a malformed body instead of 500 (`ca2ee1e`)
+- **web:** make the welcome gate and the mutations agree on what a session is (`1abda62`)
+- **ui:** size the calendar to its grid instead of stretching it (`61140a7`)
+- **web:** stop the details page refetching itself forever (`de799ef`)
+
+### Documentation
+
+- re-shoot the comps and make the README describe what actually shipped (`42fa6bf`)
+- record what the browser pass found that the suites could not (`bd72fc8`)
+- make F1 binding, and record what four screenshot passes found (`64fd4c2`)
+- record the bug a green laptop could not see (`14737f9`)
+
+### Internal
+
+- **smoke:** prove a page is a window, not a copy (`3774db8`)
+- **e2e:** guard the favourite that was let go of (`b85e6b4`)
+- **ui:** fix Badge test lint error - use unmount instead of empty fragment (`d051917`)
+- **e2e:** walk the review the way the product now works (`109704b`)
+- **smoke:** prove the review gate and the session wall over real HTTP (`f8c0c2d`)
+
 ## [0.4.1] — 2026-07-31 — Green on a fresh clone — the folder libSQL never made
 
 ### Fixed
@@ -198,3 +274,4 @@ three cannot drift apart. No product code yet.
 [0.3.2]: https://github.com/DD-UX/calator/compare/v0.3.1...v0.3.2
 [0.4.0]: https://github.com/DD-UX/calator/compare/v0.3.2...v0.4.0
 [0.4.1]: https://github.com/DD-UX/calator/compare/v0.4.0...v0.4.1
+[0.5.0]: https://github.com/DD-UX/calator/compare/v0.4.1...v0.5.0

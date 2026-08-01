@@ -1567,3 +1567,44 @@ placeholder sits ON a page surface and SHOULD follow the theme.
 lightness, and every story renders its dialog open and correct in classic. The regression
 is pinned instead by class assertions in `Dialog.test.tsx` and `StayDetailsGallery.test.tsx`,
 with the measured numbers recorded in the WHY comments.
+
+## Wave D — the self-critique pass is where the round's real defects were found
+
+Three bugs, none of them in the code the round set out to change, all found by driving a
+real browser at 375×812 and 1440×900 and measuring what came back. Recorded together
+because they share one lesson.
+
+**1. A sold-out night looked exactly like a square of filler.** In the calendar, an
+unavailable date and a day belonging to the previous month both resolved to
+`text-ink-subtle` — measured byte-identical at `rgb(120,101,87)`, same classes, both
+natively disabled. On a screen whose only job is choosing dates, the grid was announcing
+"you cannot have this night" in the same voice as "this box is padding". Unavailable days
+now carry a strikethrough, gated on `:not([data-outside])` so last month's tail is not
+accused of being booked, and aimed at the `<button>` rather than the cell because CSS does
+not propagate text-decoration into atomic inline-level descendants. Deliberately NOT a
+fifth colour: colour in that grid already carries selection, range, today and de-emphasis,
+and a fifth hue is another rung on a specificity ladder the file works hard to keep short.
+
+**2. On a phone the details page opened with five photographs and no name.** The gallery
+mosaic collapsed to `grid-cols-1` below `md`, stacking 1198px of imagery and pushing the
+stay's name to y=1311 — 1.6 viewports down. Thumbnails now sit behind `hidden md:block`
+with a "View all N photos" badge on the hero; the title moves to y=346. The badge is a
+`<span>` inside the existing trigger, not a nested `<button>`, and it joins the button's
+accessible name only where it is visible, because `display: none` content is excluded from
+name computation — verified in a browser, both widths.
+
+**3. The lightbox swipe never worked with a mouse.** An `<img>` is draggable by default;
+the native drag fires `dragstart` and then never delivers `pointerup`, so the handler that
+measures the swipe distance never ran. `draggable={false}` is the entire fix.
+
+**The lesson, and why it is logged rather than just fixed:** every one of these passed
+`pnpm validate`, `test:a11y` and the e2e suite. Two of them were actively _masked_ by the
+tests — jsdom has no native drag and resolves no Tailwind breakpoints, so the swipe specs
+and the gallery specs were green about behaviour they cannot observe. axe does not judge
+whether two disabled states are distinguishable from each other, only whether each is
+legible. **A suite proves the things it can see; the browser pass is not a formality on top
+of it, it is the only instrument that reads the screen a guest actually gets.** Where the
+fix was a class or an attribute, that class or attribute is now pinned by a unit test with
+the measured numbers in the comment — and each of those new assertions was mutation-checked
+(break the source, watch the test fail, restore, watch it pass), because an assertion that
+cannot fail is documentation wearing a test's clothes.

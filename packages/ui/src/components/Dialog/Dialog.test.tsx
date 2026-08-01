@@ -1,4 +1,4 @@
-import { render, screen, waitForElementToBeRemoved } from '@testing-library/react';
+import { render, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -198,5 +198,81 @@ describe('Dialog', () => {
 
     await waitForElementToBeRemoved(() => screen.queryByText('Confirm booking'));
     expect(document.querySelectorAll('.fixed.inset-0')).toHaveLength(0);
+  });
+
+  /**
+   * A class assertion, and the same kind of smell as the layout one above — jsdom
+   * resolves no custom properties, so this cannot measure a colour. It earns its place
+   * because the bug it pins is invisible to everything else we run: axe does not judge
+   * a decorative backdrop's lightness, and every story renders the dialog OPEN and
+   * looking correct in classic.
+   *
+   * The backdrop used to be `bg-ink/50`. `--cal-ink` is the TEXT colour, so in classic
+   * it read as a dark scrim by coincidence and in neon it painted a near-white sheet
+   * over a night-mode page — measured at oklab lightness 0.93. `--cal-overlay` is dark
+   * in both themes, which is the only property a modal backdrop actually needs.
+   */
+  it('darkens the page with a token that does not invert between themes', () => {
+    render(
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm booking</DialogTitle>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    const [backdrop] = document.querySelectorAll('.fixed.inset-0');
+    expect(backdrop).toHaveClass('bg-overlay/50');
+    // The regression is specifically a reach back for the text colour.
+    expect(backdrop?.className).not.toMatch(/bg-ink/);
+  });
+
+  /**
+   * Where focus lands after a dismissal is the consumer's call, and the only way to make
+   * it is this event.
+   *
+   * The prop is forwarded rather than swallowed because the default restore was measured
+   * putting focus on `<body>` in a real page — a keyboard visitor closing a dialog was
+   * returned to the top of the document. The assertion is on the OUTCOME, not on the
+   * handler having been called: a spy would still pass if the prop stopped reaching
+   * Radix and the callback fired at some other moment when the trap was still up and
+   * would undo it.
+   */
+  it('lets the consumer choose where focus lands when it closes', async () => {
+    const user = userEvent.setup();
+
+    function Harness() {
+      return (
+        <>
+          <button type="button" data-testid="landing-pad">
+            Somewhere else
+          </button>
+          <Dialog defaultOpen>
+            <DialogContent
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                document.querySelector<HTMLButtonElement>('[data-testid="landing-pad"]')?.focus();
+              }}
+            >
+              <DialogClose />
+              <DialogHeader>
+                <DialogTitle>Confirm booking</DialogTitle>
+              </DialogHeader>
+            </DialogContent>
+          </Dialog>
+        </>
+      );
+    }
+
+    renderWithInstantMotion(<Harness />);
+
+    await user.click(screen.getByLabelText('Close dialog'));
+
+    // `waitFor`, not `waitForElementToBeRemoved`: motion is instant under this harness,
+    // so the dialog is already gone by the first await and that helper throws when the
+    // element it was asked to watch never existed for it to see.
+    await waitFor(() => expect(screen.getByTestId('landing-pad')).toHaveFocus());
   });
 });

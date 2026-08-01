@@ -1541,3 +1541,29 @@ wired to Tailwind via `@theme inline`, and exported from the package via `./cons
 Why not a type-only import? Type-only imports erase at runtime, so the schemas enum values would
 still be unreachable for the value map keyed by them. The string-key approach keeps the types
 aligned (via the cast) while preserving the kit's domain independence.
+
+## Wave D — `--cal-overlay`: the one token pair that does not invert
+
+**The bug:** modal backdrops and the gallery lightbox frame were painted with `bg-ink/50`
+and `bg-ink/95`. `--cal-ink` is the TEXT colour, so in classic (light theme, dark ink) a
+wash of it read as a properly darkened room by coincidence, and in neon (dark theme, pale
+lavender ink) it painted a near-white sheet over the page — measured at oklab lightness
+0.93, brighter than the photograph the lightbox was framing. The gallery controls
+inherited `ghost`'s `text-accent` and measured 3.30:1 against the frame in classic, over
+the 3:1 floor for a UI component by a margin not worth defending.
+
+**The resolution:** `--cal-overlay` + `--cal-overlay-ink`, dark-with-light-ink in BOTH
+themes, matching each theme's existing scrim gradient so a caption over an image and a
+dialog over a page are the same darkness. Consumed by `Dialog`, `Sheet`, and the gallery
+lightbox. Measured after: controls and counter at 20.16:1 (classic) and 17.19:1 (neon).
+
+**Why it is not a theme choice:** dimming the room is what a modal is FOR. Every other
+token pair inverts because a surface should follow its theme; this one must not, because
+a backdrop that brightens the page is not a stylistic variant of one that darkens it —
+it is the failure case. Skeleton tints (`bg-ink/10`) were deliberately left alone: a
+placeholder sits ON a page surface and SHOULD follow the theme.
+
+**Why `test:a11y` did not catch it:** axe does not judge a decorative backdrop's
+lightness, and every story renders its dialog open and correct in classic. The regression
+is pinned instead by class assertions in `Dialog.test.tsx` and `StayDetailsGallery.test.tsx`,
+with the measured numbers recorded in the WHY comments.

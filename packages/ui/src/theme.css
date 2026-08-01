@@ -81,7 +81,11 @@
    */
   --cal-type-hotel: #0f6b62;
   --cal-type-hotel-soft: #e2efe9;
-  --cal-type-apartment: #a97b2f;
+  /* Darker than the eye first wants it: gold is the one hue in this set whose
+     "natural" mid tone lands at 3.0:1 on its own soft ground, well under AA. Same
+     hue and saturation, lightness pulled to 30% — 5.3:1, in the middle of the band
+     the other three types already sit in (4.98–5.83). */
+  --cal-type-apartment: #785721;
   --cal-type-apartment-soft: #f3e5c9;
   --cal-type-cabin: #4f6b3a;
   --cal-type-cabin-soft: #e6ecdd;

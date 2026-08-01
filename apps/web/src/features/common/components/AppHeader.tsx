@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { FlexItem } from '@calator/ui/components/FlexItem';
 
 import { ROUTES } from '../constants/routes.constants.ts';
+import { AppFavoritesLink } from './AppFavoritesLink.tsx';
 import { AppThemeToggle } from './AppThemeToggle.tsx';
 import { AppUserMenu } from './AppUserMenu.tsx';
 
 /**
- * The chrome every signed-in screen wears: brand, theme toggle, account menu.
+ * The chrome every signed-in screen wears: brand, theme toggle, favourites, account menu.
  *
  * THE BRAND IS THE `<h1>`, and it lives here so that every page inherits exactly one.
  * AGENTS.md reserves `<h1>` for the brand and starts everything else at `<h2>`; a
@@ -46,8 +47,15 @@ export function AppHeader() {
           </Link>
         </h1>
 
-        <FlexItem align="center" gap="sm">
+        {/*
+          `md` and not `sm`, because the favourites count hangs 6px outside its own box and
+          the avatar's ring hangs 4px outside its image. At 8px those two overhangs leave
+          about a pixel between them and the pair reads as one smudged control; 16px is
+          what it costs to keep three separate things looking separate.
+        */}
+        <FlexItem align="center" gap="md">
           <AppThemeToggle />
+          <AppFavoritesLink />
           <AppUserMenu />
         </FlexItem>
       </FlexItem>

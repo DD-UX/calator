@@ -1424,3 +1424,41 @@ complete while telling the reader something untrue.
 
 Logged as a cut, not an oversight: it belongs in "What I'd do next" as **model the host**,
 with the guest-review author as its first consumer.
+
+## C.4 — the heart gate the client cannot implement, and does not need to
+
+The brief for the favourites work asks for two things: a live count in the header, and
+"heart toggles render only when the session exists (CurrentUser context knows)". The count
+shipped. The client-side gate did not, because the parenthetical is false in this codebase
+and the check it describes could never fire.
+
+`GET /api/me` **deliberately does not 401**. With no cookie it answers with the demo
+account, and that is not an oversight — it is what lets the welcome gate say "Continue as
+Maya Santos" before anyone has continued as anybody. So `useCurrentUser().user` is
+permanently non-null, at every moment, for every visitor. A component branching on it would
+be writing `if (true)` in a shape that looks like security.
+
+The gate that does exist is stronger than the one asked for. Every heart in the app renders
+inside three components — the card on `/stays`, the details page, the favorites grid — and
+all three live under `app/(app)/`, whose layout runs `hasSession()` and redirects before a
+single byte of HTML is produced. `hasSession()` does not merely look for the cookie; it
+resolves the value against the `users` table, so a stale or invented id is not a session.
+Measured against the running server:
+
+```
+no cookie:              GET /stays -> 307     GET /favorites -> 307
+cookie=usr_ghost:       GET /stays -> 307     PUT /api/favorites -> 401
+```
+
+"Logged-out states never show a heart" is therefore already true, and true for a better
+reason: logged-out states never show the _page_. Adding a client-side check on top would be
+decorative — unreachable in production, unfalsifiable in a test except by mocking the very
+context that makes it unreachable, and actively misleading to the next reader, who would
+conclude that hearts are guarded in the client and might then trust that guard somewhere it
+actually matters.
+
+The rule this follows is the one already written down elsewhere in this file: identity is
+attached server-side, and authorization is enforced where the data is, not where it is
+drawn. The redirect is the render gate; `requireSessionUserId()` is the write gate. The
+client gets to be honest about _what it knows_ — which is why the header's `aria-label`
+says "Favorites" and not "Favorites (0)" while the list is still in flight.

@@ -109,8 +109,19 @@ export function ReviewsWriteDialog({ reviewable, onWritten }: ReviewsWriteDialog
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
+      {/*
+        THE LABEL NAMES THE STAY; THE PIXELS DO NOT. "To review" is a list, and a list of
+        finished trips each offering a button called "Write review" is three controls with
+        one name — which is fine for an eye that reads the card above the button and
+        useless to anyone pulling up a list of controls, where the page offers the same
+        word three times and no way to tell them apart. The visible word stays short
+        because the card already says which stay it is; the accessible name says it again
+        because a control taken out of its card has to stand on its own.
+      */}
       <DialogTrigger asChild>
-        <Button size="sm">Write review</Button>
+        <Button size="sm" aria-label={`Write review for ${reviewable.stay.name}`}>
+          Write review
+        </Button>
       </DialogTrigger>
 
       <DialogContent className="p-6">

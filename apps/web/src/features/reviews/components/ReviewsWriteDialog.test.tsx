@@ -24,7 +24,7 @@ const reviewable = makeReviewableStay({ checkIn: '2026-04-12', checkOut: '2026-0
 const BODY = 'The staircase is steep and the tiles are worth every step of it.';
 
 async function open(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Write review' }));
+  await user.click(screen.getByRole('button', { name: 'Write review for Alfama Tile House' }));
 
   return screen.findByText('Review Alfama Tile House');
 }
@@ -37,6 +37,18 @@ async function fillIn(user: ReturnType<typeof userEvent.setup>) {
 describe('ReviewsWriteDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('gives its trigger a name that survives being read out of context', () => {
+    // "To review" renders one of these per finished trip. Three buttons all called "Write
+    // review" are indistinguishable to anyone listing the page's controls rather than
+    // reading the card above each one — so the accessible name carries the stay while the
+    // visible word stays short.
+    render(<ReviewsWriteDialog reviewable={reviewable} onWritten={vi.fn()} />);
+
+    const trigger = screen.getByRole('button', { name: 'Write review for Alfama Tile House' });
+
+    expect(trigger).toHaveTextContent('Write review');
   });
 
   it('names the stay and the trip, so the right review lands on the right place', async () => {

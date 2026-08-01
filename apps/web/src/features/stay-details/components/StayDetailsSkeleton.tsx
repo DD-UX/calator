@@ -18,10 +18,14 @@ export function StayDetailsSkeleton() {
       <div className="container mx-auto px-4">
         <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
           <Skeleton className="col-span-1 aspect-[4/3] md:col-span-2 md:row-span-2" />
-          <Skeleton className="aspect-[4/3]" />
-          <Skeleton className="aspect-[4/3]" />
-          <Skeleton className="aspect-[4/3]" />
-          <Skeleton className="aspect-[4/3]" />
+          {/* `hidden md:block` on all four, mirroring the gallery's own thumbnails. Without
+              it this twin stacks five blocks on a phone where the real gallery now shows
+              one — roughly 965px of placeholder that evaporates the instant the data lands,
+              which is precisely the layout shift a skeleton exists to prevent. */}
+          <Skeleton className="hidden aspect-[4/3] md:block" />
+          <Skeleton className="hidden aspect-[4/3] md:block" />
+          <Skeleton className="hidden aspect-[4/3] md:block" />
+          <Skeleton className="hidden aspect-[4/3] md:block" />
         </div>
       </div>
 

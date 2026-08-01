@@ -25,7 +25,8 @@ import { neighbourImages, stepIndex } from '../helpers/gallery.helpers.ts';
  * they had been looking at. The trigger is remembered on the way in and focused on the
  * way out, in `onCloseAutoFocus`, which is the first moment the focus trap has let go.
  *
- * Mobile: single column. Desktop: featured + 4 thumbnails in a grid.
+ * Mobile: the featured image alone, with a "View all N photos" badge — the other four are
+ * one tap away in the lightbox, which swipes. Desktop: featured + 4 thumbnails in a grid.
  */
 
 /**
@@ -217,15 +218,54 @@ export function StayDetailsGallery({ images, name }: StayDetailsGalleryProps) {
               alt={`${name} - main image`}
               className="aspect-[4/3] h-full w-full object-cover transition-transform group-hover:scale-105"
             />
+
+            {/*
+              The count, and the only way to the other four once the thumbnails are hidden.
+
+              A `<span>` and not a nested `<button>` — a button inside a button is invalid
+              HTML and browsers recover from it by dropping the inner one. It does not need
+              to be a control anyway: the whole photograph is already the trigger, so the
+              badge's job is to SAY what pressing it does, and pressing it works wherever
+              your thumb lands.
+
+              It also carries its own weight for a screen reader without any aria plumbing.
+              A button's accessible name comes from its contents, and contents that are
+              `display: none` are excluded from that name — so `md:hidden` means the name is
+              "…main image, View all 5 photos" on a phone, where the sentence is true, and
+              drops back to "…main image" on desktop, where the four thumbnails are sitting
+              right there and the offer would be noise.
+
+              `bg-overlay/70` + `text-overlay-ink` rather than a theme surface: this sits on
+              a photograph, and `--cal-overlay` is the one pair that is dark in BOTH themes.
+              `--cal-surface` would be near-white in classic and near-black in neon, which is
+              a badge that changes from readable to invisible depending on the picture.
+            */}
+            {images.length > 1 && (
+              <span className="bg-overlay/70 text-overlay-ink absolute right-3 bottom-3 rounded-full px-3 py-1.5 text-xs font-medium md:hidden">
+                View all {images.length} photos
+              </span>
+            )}
           </button>
 
-          {/* Thumbnails */}
+          {/*
+            Thumbnails, DESKTOP ONLY.
+
+            They used to inherit `grid-cols-1` on a phone, which stacked all five pictures
+            into a 1198px column and pushed the stay's NAME to y=1311 — 1.6 viewports below
+            the fold on a 375×812 screen. You scrolled through four photographs of somewhere
+            before being told where it was. The mosaic is right at `md`, where the hero and
+            the 2×2 share one band and the title lands at y=522, comfortably in view; the
+            bug was never the mosaic, it was the collapse.
+
+            `hidden md:block` rather than wrapping them in a container, because a wrapper
+            would become the grid item and the four would lose their own cells.
+          */}
           {thumbnails.map((image, index) => (
             <button
               key={image}
               type="button"
               onClick={(event) => openLightbox(index + 1, event.currentTarget)}
-              className="group relative overflow-hidden rounded-xl"
+              className="group relative hidden overflow-hidden rounded-xl md:block"
             >
               <ImageWithFallback
                 src={image}

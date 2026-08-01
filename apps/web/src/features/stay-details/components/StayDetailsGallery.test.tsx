@@ -206,4 +206,33 @@ describe('StayDetailsGallery', () => {
 
     expect(screen.getByText('1 / 2')).toBeInTheDocument();
   });
+
+  /**
+   * The phone's only route to images 2..N, and the reason it is safe to hide the
+   * thumbnails there: the featured photograph is the trigger, and the badge says so.
+   *
+   * `toBeInTheDocument` and not a visibility assertion — `md:hidden` is a class jsdom
+   * never resolves, so what is testable here is that the offer EXISTS and counts
+   * correctly. That it disappears at `md` was verified in a browser against the
+   * accessible name, which is where a responsive rule can actually be observed.
+   */
+  it('offers the whole set from the featured image, and counts it', () => {
+    render(<StayDetailsGallery images={IMAGES} name="Test Stay" />);
+
+    const badge = screen.getByText(`View all ${IMAGES.length} photos`);
+
+    expect(badge).toBeInTheDocument();
+
+    // A <button> inside a <button> is invalid HTML and browsers recover by dropping the
+    // inner one — so the badge must stay a passive label sitting inside the real trigger.
+    expect(badge.tagName).toBe('SPAN');
+    expect(badge.closest('button')).toBe(galleryTrigger(0));
+  });
+
+  it('does not offer a gallery when there is only one photograph', () => {
+    // WHY: "View all 1 photos" is both ungrammatical and a lie about there being more.
+    render(<StayDetailsGallery images={['https://example.com/1.jpg']} name="Test Stay" />);
+
+    expect(screen.queryByText(/View all/)).not.toBeInTheDocument();
+  });
 });

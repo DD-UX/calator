@@ -26,6 +26,33 @@ describe('ReviewsStayLine', () => {
     expect(screen.getByRole('link')).toHaveAccessibleName('Alfama Tile House Lisbon, Portugal');
   });
 
+  /**
+   * jsdom lays nothing out, so this can only read back the two classes — and it is worth
+   * the assertion anyway, because the bug was invisible everywhere except one breakpoint
+   * on one tab. `truncate` was present from the start and never fired: "To review" lays
+   * its card out with `items-start` so the button will not stretch, which sizes this link
+   * to its content, and a shrink-to-fit box gives a child nothing to overflow. A long stay
+   * name ran off the card at 375px while the desktop layout, where the link stretches,
+   * looked perfect. The cap is what couples the two.
+   *
+   * The `sm:` on the ellipsis is asserted for the opposite reason: eliding is what the
+   * name does when a button is competing for the row, and on a stacked phone card nothing
+   * is competing, so it wraps and stays readable.
+   */
+  it('caps itself at its container, and only elides where a row makes it necessary', () => {
+    render(
+      <ReviewsStayLine
+        stay={makeStayRef(makeStay({ name: 'The Very Long Dragon Water Tower' }))}
+      />,
+    );
+
+    const name = screen.getByText('The Very Long Dragon Water Tower');
+
+    expect(screen.getByRole('link')).toHaveClass('max-w-full');
+    expect(name).toHaveClass('sm:truncate');
+    expect(name).not.toHaveClass('truncate');
+  });
+
   it('escapes a slug rather than pasting it into a path', () => {
     render(<ReviewsStayLine stay={makeStayRef(makeStay({ slug: 'a b/c' }))} />);
 

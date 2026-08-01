@@ -39,8 +39,13 @@ const REVIEWS_TABS = Object.values(REVIEWS_TAB);
 export function ReviewsContent() {
   const { tab, selectTab } = useReviews();
 
+  // `max-w-3xl` and not the `4xl` this opened on. Two tabs here are prose — a review body
+  // and a host's note — and 848px is past the measure where an eye reliably finds the next
+  // line. The third tab pays for the width twice: a "To review" row carries a photo, a name
+  // and a date, so stretching it left a quarter-screen of nothing between the stay and the
+  // button that acts on it, which is what made a list of trips read as a database table.
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
       <FlexItem direction="col" gap="lg">
         <FlexItem direction="col" gap="xs">
           <h2 className="text-ink text-2xl font-semibold">My reviews</h2>

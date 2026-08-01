@@ -9,8 +9,8 @@ import { moderateReviewBody } from '@calator/schemas/moderation';
 import { CreateReviewInputSchema } from '@calator/schemas/review';
 
 import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
-import { getCurrentUserId } from '~/server/identity.helpers.ts';
-import { badRequest, notFound } from '~/server/response.helpers.ts';
+import { requireSessionUserId } from '~/server/identity.helpers.ts';
+import { badRequest, notFound, unauthorized } from '~/server/response.helpers.ts';
 import { withRoute } from '~/server/route.helpers.ts';
 
 interface ReviewsParamsType {
@@ -101,6 +101,14 @@ export const POST = withRoute<ReviewsParamsType>(
     }
 
     const input = validated.data;
+
+    // Resolve author identity server-side; writing a review requires a session
+    const authorId = await requireSessionUserId();
+
+    if (authorId === null) {
+      return unauthorized('You must be signed in to write a review.');
+    }
+
     const db = await getDbWithForeignKeys();
 
     // Find the stay
@@ -111,9 +119,6 @@ export const POST = withRoute<ReviewsParamsType>(
     if (stay === undefined) {
       return notFound('Stay not found.');
     }
-
-    // Resolve author identity server-side
-    const authorId = await getCurrentUserId();
 
     // Moderate the review body
     const verdict = moderateReviewBody(input.body);

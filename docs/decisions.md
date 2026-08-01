@@ -1462,3 +1462,65 @@ attached server-side, and authorization is enforced where the data is, not where
 drawn. The redirect is the render gate; `requireSessionUserId()` is the write gate. The
 client gets to be honest about _what it knows_ — which is why the header's `aria-label`
 says "Favorites" and not "Favorites (0)" while the list is still in flight.
+
+## F1 — a review is earned by staying, and is written where trips live
+
+**Binding. No future round reintroduces a write form on the stay details page.**
+
+`StayDetailsAddReviewForm` let anyone who could reach a stay page publish a verdict on it,
+which is a shopping page inviting an opinion from someone who has not been. The details
+page now carries a READ-ONLY list and a link to `/reviews`; writing happens there, from the
+"To review" tab, and only against a booking that has finished.
+
+Three things make it binding rather than a preference, and all three are enforced somewhere
+a form cannot talk its way past:
+
+- **The server decides eligibility, not the button.** `POST /api/stays/[slug]/reviews`
+  looks for a past booking by the session user with no review under it and answers `403`
+  when there is none. Re-adding a form on details would produce a control that fails.
+- **The feed is the permission.** `GET /api/users/me/reviewable-stays` is the only place
+  that knows what a user may write about, and it is a join of bookings to reviews. The tab
+  cannot offer a stay the domain would refuse — the list IS the eligibility rule, rendered.
+- **The spec asserts the redirect.** `specs/review.spec.ts` walks from a stay to My Reviews
+  and back, so a form re-appearing on details fails a test that reads as a user journey
+  rather than as a lint rule.
+
+The cost is honest and worth naming: a review is now two screens away from the thing it is
+about, and the details page can no longer convert an enthusiastic guest on the spot. That
+is the point. The reviews on a stay page are the only reason to trust the stay page, and
+they are worth exactly as much as the barrier in front of writing one.
+
+## Wave C — the self-critique pass, and a `truncate` that had never once fired
+
+Four rounds of screenshot → fix → re-screenshot on `/reviews`. Each pass found something
+the previous one had created, which is the argument for the loop rather than for one
+careful look.
+
+**The tab that read like an admin table.** "To review" shipped with a 56px square thumbnail,
+a name, and a button stranded at the far edge of an 848px card — a quarter-screen of nothing
+between the trip and the action on it. At 56px square a water tower and a market studio are
+two brown smudges, so the photo did none of the work it was there to do. Now 3:2 landscape
+at the crop the stay cards already use: what makes a trip recognisable here is that the
+reader has seen this exact photo before, when they booked it. The column narrowed to
+`max-w-3xl`, which two of the three tabs wanted anyway — they are prose, and 848px is past
+the measure where an eye reliably finds the next line.
+
+**A CSS bug that only one breakpoint on one tab could show.** `truncate` had been on the
+stay line from the first commit and had never fired. "To review" lays its card out with
+`items-start` so the button will not stretch, and `align-items: flex-start` sizes children
+shrink-to-fit — a box with no width is a box a child cannot overflow. The bigger thumbnail
+was what finally made the name long enough to run off the card at 375px, while desktop, where
+the link stretches, looked perfect throughout. `max-w-full` restores the constraint.
+
+**And then the fix broke the thing the code had a comment warning about.** Once truncation
+worked it elided "The Dragon Water To…" — the one piece of text on the card that says WHICH
+trip this is. Eliding is what a name does when a button is competing for its row; a stacked
+phone card has nothing competing and can afford the second line. So the ellipsis is
+`sm:`-scoped, and the caption's 104px indent is too: on a ~295px card it was pushing a
+six-word date onto two lines to buy an alignment that is a desktop luxury.
+
+The seed was the other half. "Written" opened empty on a fresh database, which made a whole
+tab and its held-for-review chip unreachable in a demo — a reviewer would have had to write
+a review AND trip the spam filter to see a state the app already supports. Maya now arrives
+with two reviews behind her, one published and one held, and four past trips so that
+populating one tab does not starve the other.

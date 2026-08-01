@@ -143,7 +143,24 @@ export function StaysContent() {
        */}
       <FlexItem direction="col" gap="md">
         <h2 className="text-ink text-2xl font-semibold">Search Stays</h2>
-        <StaysSearchInput value={query.q ?? ''} onSearch={handleSearch} />
+
+        {/*
+         * Search + sort toolbar: on md:+ they share a row, with search filling available
+         * width and sort right-aligned. On mobile they wrap as a designed stack with
+         * consistent gap.
+         */}
+        <FlexItem align="center" gap="md" className="flex-wrap">
+          <StaysSearchInput
+            value={query.q ?? ''}
+            onSearch={handleSearch}
+            className="min-w-0 flex-1"
+          />
+          <StaysSortSelect
+            value={query.sort}
+            onValueChange={handleSortChange}
+            className="w-full md:w-64"
+          />
+        </FlexItem>
       </FlexItem>
 
       <FlexItem gap="lg" align="start">
@@ -167,17 +184,6 @@ export function StaysContent() {
                 {total} {total === 1 ? 'stay' : 'stays'} found
               </p>
             )}
-
-            {/*
-             * `ml-auto` on the select rather than `justify-between` on the row: the count
-             * is absent while loading and on error, and an empty element rendered purely
-             * to hold the other side of a `between` is markup that exists to be nothing.
-             */}
-            <StaysSortSelect
-              value={query.sort}
-              onValueChange={handleSortChange}
-              className="w-full sm:ml-auto sm:w-64"
-            />
           </FlexItem>
 
           {resource.isFirstLoad && <StaysGridSkeleton />}

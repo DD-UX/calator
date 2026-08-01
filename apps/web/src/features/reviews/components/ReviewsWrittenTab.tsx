@@ -35,7 +35,8 @@ export function ReviewsWrittenTab() {
 
   if (written.isFirstLoad) return <ReviewsSkeleton />;
 
-  if (written.error) return <StateError error={written.error} onRetry={written.load} />;
+  // `level={3}`: the page owns `<h2>My reviews</h2>` and this sits inside one of its tabs.
+  if (written.error) return <StateError error={written.error} onRetry={written.load} level={3} />;
 
   const items = written.data?.items ?? [];
 
@@ -45,6 +46,7 @@ export function ReviewsWrittenTab() {
         title="You have not written a review yet"
         description="Reviews you write appear here, held ones included."
         icon={<MessageSquareText className="size-12" strokeWidth={1.5} aria-hidden="true" />}
+        level={3}
       />
     );
   }

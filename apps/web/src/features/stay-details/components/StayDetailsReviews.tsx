@@ -92,8 +92,11 @@ export function StayDetailsReviews({
         </FlexItem>
       )}
 
-      {/* Error state */}
-      {error && <StateError error={error} onRetry={load} title="Reviews did not load" />}
+      {/*
+        Error state. `level={4}`: this is the deepest state block in the app — the page's h2 is the
+        stay's name, this section's h3 is "Reviews", and the failure belongs under both.
+      */}
+      {error && <StateError error={error} onRetry={load} title="Reviews did not load" level={4} />}
 
       {/* Reviews list */}
       {!error && data && data.items.length > 0 && (
@@ -131,6 +134,7 @@ export function StayDetailsReviews({
           title="No reviews yet"
           description="Nobody has written about this place yet. Reviews appear here once guests have stayed."
           icon={<MessageSquare className="size-8" strokeWidth={1.5} />}
+          level={4}
         />
       )}
     </FlexItem>

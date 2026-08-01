@@ -182,7 +182,8 @@ export function StaysContent() {
 
           {resource.isFirstLoad && <StaysGridSkeleton />}
 
-          {resource.error && <StateError error={resource.error} onRetry={refresh} />}
+          {/* `level={3}`: this page already opened with `<h2>Search Stays</h2>`. */}
+          {resource.error && <StateError error={resource.error} onRetry={refresh} level={3} />}
 
           {/*
            * REFRESHING: the previous grid stays on screen, dimmed, with an inline pending
@@ -202,6 +203,7 @@ export function StaysContent() {
                   Clear all filters
                 </Button>
               }
+              level={3}
             />
           )}
 

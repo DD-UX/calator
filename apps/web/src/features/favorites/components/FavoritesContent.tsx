@@ -50,7 +50,8 @@ export function FavoritesContent() {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <h2 className="text-ink mb-6 text-2xl font-semibold">Your Favorites</h2>
-        <StateError error={error} onRetry={reload} />
+        {/* `level={3}`: the "Your Favorites" heading right above it is the page's h2. */}
+        <StateError error={error} onRetry={reload} level={3} />
       </div>
     );
   }
@@ -70,6 +71,7 @@ export function FavoritesContent() {
               <Link href={ROUTES.stays}>Browse stays</Link>
             </Button>
           }
+          level={3}
         />
       </div>
     );

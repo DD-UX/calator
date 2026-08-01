@@ -55,6 +55,19 @@ describe('StateError', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 
+  it('titles itself at h2 by default and drops to where the screen puts it', () => {
+    // Defaults shallow so a forgotten `level` repeats a heading level rather than skipping
+    // one; `level={4}` is what the reviews section inside a stay passes, being two
+    // headings deep already. See `heading-level.constants.ts`.
+    const { rerender } = render(<StateError error={apiError(500)} title="It broke" />);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'It broke' })).toBeInTheDocument();
+
+    rerender(<StateError error={apiError(500)} title="It broke" level={4} />);
+
+    expect(screen.getByRole('heading', { level: 4, name: 'It broke' })).toBeInTheDocument();
+  });
+
   it('shows the status-specific sentence rather than a generic one', () => {
     render(<StateError error={apiError(409)} />);
 

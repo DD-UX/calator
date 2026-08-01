@@ -37,7 +37,9 @@ export function ReviewsToReviewTab() {
 
   if (toReview.isFirstLoad) return <ReviewsSkeleton />;
 
-  if (toReview.error) return <StateError error={toReview.error} onRetry={toReview.load} />;
+  // `level={3}`: the page owns `<h2>My reviews</h2>` and this sits inside one of its tabs.
+  if (toReview.error)
+    return <StateError error={toReview.error} onRetry={toReview.load} level={3} />;
 
   const items = toReview.data?.items ?? [];
 
@@ -52,6 +54,7 @@ export function ReviewsToReviewTab() {
             <Link href={ROUTES.stays}>Book your next trip</Link>
           </Button>
         }
+        level={3}
       />
     );
   }

@@ -37,7 +37,9 @@ export function ReviewsAboutYouTab() {
 
   if (aboutYou.isFirstLoad) return <ReviewsSkeleton />;
 
-  if (aboutYou.error) return <StateError error={aboutYou.error} onRetry={aboutYou.load} />;
+  // `level={3}`: the page owns `<h2>My reviews</h2>` and this sits inside one of its tabs.
+  if (aboutYou.error)
+    return <StateError error={aboutYou.error} onRetry={aboutYou.load} level={3} />;
 
   const items = aboutYou.data?.items ?? [];
 
@@ -47,6 +49,7 @@ export function ReviewsAboutYouTab() {
         title="No host reviews yet"
         description="Reviews hosts left about your stays will show up here after you travel."
         icon={<UserRoundCheck className="size-12" strokeWidth={1.5} aria-hidden="true" />}
+        level={3}
       />
     );
   }

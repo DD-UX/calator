@@ -96,11 +96,11 @@ describe('Badge', () => {
     const types = ['hotel', 'apartment', 'cabin', 'unique'] as const;
 
     types.forEach((type) => {
-      const { rerender } = render(<Badge stayType={type}>{type}</Badge>);
+      const { unmount } = render(<Badge stayType={type}>{type}</Badge>);
       const badge = screen.getByText(type);
       expect(badge.className).toContain(`bg-type-${type}-soft`);
       expect(badge.className).toContain(`text-type-${type}`);
-      rerender(<></>);
+      unmount();
     });
   });
 });

@@ -3,7 +3,6 @@
 import Link from 'next/link';
 
 import type { StayModel } from '@calator/schemas/stay';
-import type { StayTypeColorKeyType } from '@calator/ui/constants/stay-type-colors';
 import { Badge } from '@calator/ui/components/Badge';
 import { Card, CardBody, CardMedia } from '@calator/ui/components/Card';
 import { FlexItem } from '@calator/ui/components/FlexItem';
@@ -68,7 +67,16 @@ export function StayCard({ stay, trip = {}, className }: StayCardProps) {
               {stay.name}
             </Link>
           </h3>
-          <Badge stayType={stay.type as StayTypeColorKeyType} className="shrink-0 capitalize">
+          {/*
+            `stay.type` is passed RAW, with no cast, and that is load-bearing. The kit may
+            not import the domain, so `STAY_TYPE_COLOR` re-states the four stay types as
+            plain strings — which makes this call site the one place the two spellings are
+            checked against each other. Assigning directly means a fifth type in
+            `packages/schemas` stops being assignable and THIS FILE fails to compile, which
+            is exactly the reminder whoever adds it needs. A `satisfies` or an
+            `as StayTypeColorKeyType` here would silence that and ship an uncoloured badge.
+          */}
+          <Badge stayType={stay.type} className="shrink-0 capitalize">
             {stay.type}
           </Badge>
         </FlexItem>

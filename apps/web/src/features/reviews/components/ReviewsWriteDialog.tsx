@@ -124,7 +124,14 @@ export function ReviewsWriteDialog({ reviewable, onWritten }: ReviewsWriteDialog
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="p-6">
+      {/*
+        No padding on the surface. It is padding-free by contract — that is what lets the
+        gallery lightbox bleed an image to its corners — so the gutter belongs to the
+        header, the footer and the body block individually. `p-6` here did not centralize
+        it, it stacked on the header's and the footer's own `px-6` and inset them 48px
+        while this form's fields stayed on 24.
+      */}
+      <DialogContent>
         <form onSubmit={handleSubmit(onSubmit)}>
           <DialogHeader>
             <DialogTitle>Review {reviewable.stay.name}</DialogTitle>
@@ -134,7 +141,13 @@ export function ReviewsWriteDialog({ reviewable, onWritten }: ReviewsWriteDialog
             </DialogDescription>
           </DialogHeader>
 
-          <FlexItem direction="col" gap="md" className="py-6">
+          {/*
+            `p-6` and not the kit's usual `px-6 py-4`: those blocks hold a paragraph, and a
+            paragraph can sit close under the sentence that introduced it. This one holds
+            the TASK, and at 16px the description ran straight into "Your rating" so the
+            context and the work read as a single block.
+          */}
+          <FlexItem direction="col" gap="md" className="p-6">
             <div>
               <StarRating
                 label="Your rating"

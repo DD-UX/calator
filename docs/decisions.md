@@ -1641,3 +1641,33 @@ decides the starting number, and re-seeding moves it). It was mutation-checked t
 that means anything for a reconciliation spec: `remove` was made to fire the `DELETE` and
 NOT update local state — the precise shape of a stale-cache bug — and the spec failed on
 the card that would not leave the list. Restored, green on desktop and mobile.
+
+## The deploy — copied rather than re-seeded, and the env file nothing was reading
+
+The Turso database behind
+[calator-web.vercel.app](https://calator-web.vercel.app) was populated from the local
+file, not from `db:seed:remote`. The two are not the same world: the fixture writes six
+bookings, and the local file held fourteen — the extra eight were made by hand through
+the UI while building, along with the favourites and guest reviews that came with them.
+`db:seed` is idempotent BY DELETION, so seeding the remote would have produced a
+demonstrably poorer database and called it a success. A row-for-row copy (parents before
+children on insert, children before parents on delete, so the foreign keys hold
+mid-copy) moved all 406 rows across, and every table was verified by hashing its sorted
+rows on both sides — counts alone would have missed a truncated column.
+
+Doing it surfaced a documentation defect that had been sitting in two files. Both this
+repo's README and AGENTS.md stated that the `:remote` scripts read `.env.turso` "via
+`node --env-file`". They do not, and never did: there is no `--env-file` flag, no
+`dotenv`, nothing, anywhere in the repo. `package.json` was the only place that claim
+could have been true and it says `node scripts/migrate.ts --remote`. The env file has to
+be exported by hand.
+
+The claim survived because the thing it was protecting is real and was never tested
+directly: the `:remote` scripts DO refuse to run against a `file:` URL, so the failure
+mode the sentence was written to describe — an absent env file silently migrating a
+throwaway file and reporting success — genuinely cannot happen. The guardrail was right;
+its stated mechanism was invented. That is the more dangerous kind of documentation
+error, because the reassuring half is true and testable and the false half only bites
+someone following the runbook literally. Both files now say what the code does, the
+runbook carries the `source` line it always needed, and wiring
+`--env-file-if-exists=.env.turso` onto the two scripts is first on "What I'd do next".

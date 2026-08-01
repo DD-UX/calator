@@ -10,10 +10,11 @@ and what hosts have written about you.
 
 > Călător — "traveler" in Romanian, a nod to Lateral's roots.
 
-> **Not deployed.** Everything below runs from a fresh clone with no env file and no
-> external service. The deploy is one `git push` away and the runbook is
-> [written out below](#deploy); it is left undone deliberately, because pushing this
-> repository is the reviewer's call, not the build's.
+> **Live: [calator-web.vercel.app](https://calator-web.vercel.app)** — Next.js on Vercel,
+> data on Turso, seeded from the same deterministic fixture you get locally. Nothing below
+> requires it: everything also runs from a fresh clone with no env file and no external
+> service, because `packages/db` picks its world from the environment and defaults to a
+> file on disk. The [runbook is written out below](#deploy).
 
 |                                                     Classic |                                                  Neon |
 | ----------------------------------------------------------: | ----------------------------------------------------: |
@@ -346,8 +347,9 @@ freshly seeded local file database; no job needs a secret.
 
 ### Deploy
 
-The application code needs no changes to run against Turso — `packages/db` picks its
-world from the environment, and with nothing set it opens the local file.
+Deployed at **[calator-web.vercel.app](https://calator-web.vercel.app)**. The application
+code needs no changes to run against Turso — `packages/db` picks its world from the
+environment, and with nothing set it opens the local file.
 
 ```bash
 # 1. Create the database (Turso CLI, or the Vercel Marketplace integration)
@@ -355,11 +357,12 @@ turso db create calator
 turso db show calator --url          # → libsql://calator-<org>.turso.io
 turso db tokens create calator       # → the auth token
 
-# 2. Migrate and seed it — explicitly, from a gitignored .env.turso
+# 2. Migrate and seed it — explicitly, from a gitignored env file you export yourself
 cat > .env.turso <<'EOF'
 CALATOR_DB_URL=libsql://calator-<org>.turso.io
 CALATOR_DB_AUTH_TOKEN=<token>
 EOF
+set -a; source .env.turso; set +a   # nothing loads it for you — see the note below
 pnpm db:migrate:remote
 pnpm db:seed:remote
 
@@ -380,12 +383,16 @@ Two guardrails worth knowing about. `db:reset` deletes the database file only wh
 starts with `file:`; against a remote it degrades to migrate + seed, so there is no
 sequence of arguments that unlinks production.
 
-And the local scripts read **no env files** — only the `:remote` variants load
-`.env.turso`, so a file left in the repo cannot redirect a seed on its own. An **exported**
-variable is a different matter and deliberately still works, because that is the escape
-hatch [above](#optional-run-it-against-turso-instead); what it cannot do is happen
-quietly. `db:seed` prints `WARNING: seeding a REMOTE database: <url>` before it writes,
-and `pnpm showcase` refuses outright.
+And **no script reads an env file** — not the local ones, not the `:remote` ones. A `.env`
+or `.env.turso` sitting in the repo is inert until you export it yourself, so a file left
+behind after a deploy cannot redirect tomorrow's seed. What the `:remote` variants add is
+a refusal: `--remote` exits non-zero when the resolved URL is still `file:`, which catches
+the `source` you forgot before it seeds a throwaway file and reports success.
+
+An **exported** variable is a different matter and deliberately still works, because that
+is the escape hatch [above](#optional-run-it-against-turso-instead); what it cannot do is
+happen quietly. `db:seed` prints `WARNING: seeding a REMOTE database: <url>` before it
+writes, and `pnpm showcase` refuses outright.
 
 ---
 
@@ -393,8 +400,11 @@ and `pnpm showcase` refuses outright.
 
 In the order I would actually do it.
 
-1. **Deploy it.** Everything above is written and untested against a real Turso instance;
-   that is the one claim in this README I cannot make with a straight face yet.
+1. **Load the env file the deploy runbook writes.** The `:remote` scripts refuse a local
+   target but do not _read_ anything, so `.env.turso` has to be exported by hand — a
+   `node --env-file-if-exists` on those two scripts would close the gap. It is one line;
+   it is first on this list because a runbook step that needs an undocumented `source`
+   in front of it is how a working deploy still reads as broken.
 2. **Finish the touch targets.** The heart is now 44px and pagination went 32px → 40px, but
    the remaining icon affordances stop short of the 44px HIG bar: the theme toggle is 40px
    and the account chip is 32px tall. All of them clear WCAG 2.2 AA's 24×24, so this is

@@ -394,6 +394,27 @@ is the escape hatch [above](#optional-run-it-against-turso-instead); what it can
 happen quietly. `db:seed` prints `WARNING: seeding a REMOTE database: <url>` before it
 writes, and `pnpm showcase` refuses outright.
 
+### The design system, on the deploy
+
+Storybook ships with the app at
+**[calator-web.vercel.app/design](https://calator-web.vercel.app/design)** — every
+component, both themes, no local checkout required. `apps/web`'s build runs
+`scripts/embed-storybook.mjs` before `next build`: it builds `packages/ui`'s Storybook if
+no build is present, then copies the result into `apps/web/public/storybook/`. The copy is
+gitignored — it is 9.7MB of fingerprinted chunks derived from a source that is itself
+generated, and committing it would mean regenerating and re-committing it on every push.
+
+The order matters and is the one thing that is easy to get wrong: Next reads `public/`
+_while_ it builds, so a directory that appears afterwards is not in the output. The first
+attempt copied after the build and every asset 404'd.
+
+`/design` is a real route rather than the raw static path because Next serves `public/`
+verbatim but does no directory-index resolution — `/storybook/index.html` is a 200 and
+bare `/storybook` is a 404. The route owns the clean URL, keeps the file layout an
+internal detail, and gets a title and `noindex` on the way. It is **not linked from
+anywhere in the app**, by choice: it is a reviewer's surface, not a user's one. Unlisted,
+not secured — nothing there reads data or accepts input.
+
 ---
 
 ## What I'd do next

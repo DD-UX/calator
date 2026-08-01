@@ -7,6 +7,10 @@ node_modules/
 out/
 dist/
 storybook-static/
+# The build's copy of the above, embedded so the deploy can serve /design. Generated on
+# every build from a source that is itself ignored — committing it would put 9.7MB of
+# fingerprinted chunks in the history to be regenerated and re-committed on every push.
+apps/web/public/storybook/
 *.tsbuildinfo
 
 # --- caches ---

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --port ${PORT:-3000}",
-    "build": "next build",
+    "//build": "The Storybook copy runs BEFORE `next build`, not after: Next reads `public/` while it builds, and a directory that appears afterwards is not in the output — which is exactly how the first attempt 404'd every asset.",
+    "build": "node scripts/embed-storybook.mjs && next build",
     "start": "next start --port ${PORT:-3000}",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --cache --cache-location .eslintcache",

@@ -1671,3 +1671,43 @@ error, because the reassuring half is true and testable and the false half only 
 someone following the runbook literally. Both files now say what the code does, the
 runbook carries the `source` line it always needed, and wiring
 `--env-file-if-exists=.env.turso` onto the two scripts is first on "What I'd do next".
+
+## Storybook on the deploy — a route in front of a folder
+
+The design system is reachable at `/design` on the deployed app. It is the same
+`storybook-static` build that `pnpm --filter ui storybook` serves locally, copied into
+`apps/web/public/storybook/` by `apps/web/scripts/embed-storybook.mjs` immediately before
+`next build`.
+
+Three decisions are worth the ink.
+
+**Why it hangs off `apps/web`'s build rather than a root script or a `vercel.json`.** The
+Vercel project's Root Directory is not visible from the repo — there is no `.vercel/` link
+committed, so the build may be invoked as `turbo run build` at the root or as `apps/web`'s
+own `build` script. Only one hook fires under both, and it is the latter. The cost is that
+`apps/e2e` pays for it too: its config runs `pnpm --filter web build` before every suite.
+That is why the script reuses an existing Storybook build instead of always rebuilding —
+and staleness cannot bite where it matters, because CI and Vercel always start from a
+clean tree and therefore always build fresh.
+
+**Why the copy happens BEFORE `next build`, stated plainly because the first attempt got
+it wrong.** Next reads `public/` while it builds; a directory that appears afterwards is
+not in the output. Copying afterwards produced a server that answered every
+`/storybook/*` URL with a 200 — which looked like success until the response headers were
+read: `Vary: rsc, next-router-state-tree` and font preloads on a request for a `.css` file
+are the App Router's 404 handler, not static serving. A green status code is not evidence
+that the right thing served it.
+
+**Why a Next route wraps a folder that can nearly serve itself.** Next serves `public/`
+verbatim, but only files — it does no directory-index resolution. `/storybook/index.html`
+is a 200; bare `/storybook` is a 404. So the un-routed path can never have a clean URL,
+and handing someone a link with `index.html` in it is handing them the implementation. The
+route also buys a typed `typedRoutes` entry, a title that joins the `%s · Călător`
+template, and `robots: noindex`. It sits deliberately OUTSIDE the `(app)` group: that
+layout supplies a header, a theme toggle and a favourites count, all of which would stack
+on top of a tool that has its own toolbar, its own theme switcher and its own opinion
+about the full viewport.
+
+It is linked from nowhere in the app, by request. `noindex` is the honest reading of
+"hidden" — unlisted, not secured. Anyone with the path can open it, which is the intent:
+it is a portfolio surface for a reviewer, and nothing on it reads data or accepts input.

@@ -44,6 +44,14 @@ export interface StayDetailsBookingFieldsProps {
   disabledDates: CalendarProps['disabled'];
   /** `null` until both ends of the range are chosen — there is no price for half a trip. */
   price: BookingPriceBreakdown | null;
+  /**
+   * How many months the calendar shows. Decided by the MOUNT, not by the viewport, because
+   * the two mounts have very different amounts of room at the same window size: the desktop
+   * side panel is a third of a column and fits one month at any width, while the sheet below
+   * `lg` is the full window and fits two as soon as the window does. Defaults to one — the
+   * size that fits everywhere.
+   */
+  numberOfMonths?: number;
   onRangeChange: (range: TripRangeType) => void;
   onGuestsChange: (guests: number) => void;
 }
@@ -57,6 +65,7 @@ export function StayDetailsBookingFields({
   guests,
   disabledDates,
   price,
+  numberOfMonths = 1,
   onRangeChange,
   onGuestsChange,
 }: StayDetailsBookingFieldsProps) {
@@ -77,7 +86,7 @@ export function StayDetailsBookingFields({
             })
           }
           disabled={disabledDates}
-          numberOfMonths={1}
+          numberOfMonths={numberOfMonths}
         />
         {price && (
           <p className="text-ink-muted mt-2 text-center text-sm">

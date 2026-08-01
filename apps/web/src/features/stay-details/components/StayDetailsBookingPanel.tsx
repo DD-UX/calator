@@ -19,6 +19,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@calator/ui/components/Sheet';
+import { useMediaQuery } from '@calator/ui/hooks/useMediaQuery';
 
 import type { AsyncResourceType } from '~/features/common/types/async-resource.types.ts';
 import type { TripRangeType } from '~/features/stay-details/types/trip.types.ts';
@@ -53,6 +54,16 @@ import { StayDetailsBookingFields } from './StayDetailsBookingFields.tsx';
  * it, so the copy never implies it is final.
  */
 
+/**
+ * Two months need two grids of ~252px plus the gap between them — about 570px with the
+ * sheet's own padding. `sm` is the first Tailwind breakpoint clear of that, and matching a
+ * named breakpoint rather than inventing a number keeps this in step with the Calendar's
+ * own `sm:flex-row`, which is what puts the second month BESIDE the first rather than under
+ * it. Below this, one month: a second grid would either overflow or wrap into a tall column
+ * that pushes the guest field and the total off a short screen.
+ */
+const TWO_MONTHS_FIT = '(min-width: 640px)';
+
 export interface StayDetailsBookingPanelProps {
   stay: StayDetailModel;
   availabilityResource: AsyncResourceType<AvailabilityResponseType>;
@@ -83,6 +94,8 @@ export function StayDetailsBookingPanel({
     tripParams.guests ? parseInt(tripParams.guests, 10) : 1,
   );
   const [datesOpen, setDatesOpen] = useState(false);
+
+  const sheetMonths = useMediaQuery(TWO_MONTHS_FIT) ? 2 : 1;
 
   // `null` rather than a zero-night breakdown: "no trip yet" and "a trip costing nothing"
   // are different states, and only one of them should print a price table.
@@ -129,20 +142,30 @@ export function StayDetailsBookingPanel({
     setCheckOut(to);
   }
 
-  const fields = (
-    <StayDetailsBookingFields
-      nightlyPriceCents={nightlyPriceCents}
-      cleaningFeeCents={cleaningFeeCents}
-      maxGuests={maxGuests}
-      checkIn={checkIn}
-      checkOut={checkOut}
-      guests={guests}
-      disabledDates={disabledDates}
-      price={price}
-      onRangeChange={handleRangeChange}
-      onGuestsChange={setGuests}
-    />
-  );
+  /*
+   * A function rather than one shared element, because the two mounts now differ in
+   * exactly one prop. The side panel is a third of a column and takes one month at any
+   * window size; the sheet is the full window and takes two the moment the window is wide
+   * enough. Everything else about them — the state they write to, the price they print —
+   * stays identical, which is the whole point of the component being shared.
+   */
+  function renderFields(numberOfMonths: number) {
+    return (
+      <StayDetailsBookingFields
+        nightlyPriceCents={nightlyPriceCents}
+        cleaningFeeCents={cleaningFeeCents}
+        maxGuests={maxGuests}
+        checkIn={checkIn}
+        checkOut={checkOut}
+        guests={guests}
+        disabledDates={disabledDates}
+        price={price}
+        numberOfMonths={numberOfMonths}
+        onRangeChange={handleRangeChange}
+        onGuestsChange={setGuests}
+      />
+    );
+  }
 
   return (
     <>
@@ -154,7 +177,7 @@ export function StayDetailsBookingPanel({
             per="night"
             className="text-ink text-2xl font-bold"
           />
-          {fields}
+          {renderFields(1)}
           {/*
            * A real `<button disabled>` when there is nowhere to go, not a link wearing a
            * `disabled` attribute. `disabled` is not valid on an anchor: the browser
@@ -200,7 +223,16 @@ export function StayDetailsBookingPanel({
                   <SheetTitle>Your trip</SheetTitle>
                   <SheetClose aria-label="Close dates" />
                 </SheetHeader>
-                <div className="p-6">{fields}</div>
+                {/*
+                 * Centered and capped, because the sheet is as wide as the window and the
+                 * controls inside it are not. Left to fill, a 252px calendar sat against
+                 * the left edge of a 1000px panel and the guest field and price table
+                 * stretched the entire way across — a form line long enough to lose your
+                 * place in, next to an acre of empty surface. `max-w-2xl` is comfortably
+                 * wider than two months side by side, so the cap never fights the calendar
+                 * for room; it just stops the rest of the column from sprawling.
+                 */}
+                <div className="mx-auto w-full max-w-2xl p-6">{renderFields(sheetMonths)}</div>
                 <SheetFooter>
                   {/*
                    * "Done" and not "Apply": the fields write straight through to the

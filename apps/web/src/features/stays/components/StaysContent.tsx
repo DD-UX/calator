@@ -153,7 +153,7 @@ export function StaysContent() {
          * only `flex-1`, paid for it by truncating its own placeholder. A column has no
          * width to negotiate.
          */}
-        <FlexItem direction="col" gap="md" className="md:flex-row md:items-center">
+        <FlexItem direction="col" gap="md" className="md:flex-row md:items-end">
           <StaysSearchInput
             value={query.q ?? ''}
             onSearch={handleSearch}

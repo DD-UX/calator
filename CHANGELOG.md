@@ -12,6 +12,32 @@ when a phase lands and the full gate is green.
 
 ## [0.5.0] — 2026-08-01 — The account remembers — reviews you wrote, stays you saved, mutations that ask who you are
 
+A review round of the 0.4.0 tree turned up thirteen findings, and working through them
+turned out to be one theme wearing thirteen hats: the app had a demo user but no notion
+of a session. Mutations trusted whatever the client sent. Anyone could review a stay they
+had never slept in. The account chip opened a full-screen takeover because there was
+nothing small enough to put in a menu. So identity became real — as real as a
+no-auth-by-design demo can be — and the surfaces a returning visitor expects grew around
+it.
+
+Every mutation now requires a session and resolves the author server-side; no route reads
+a user id out of a request body, and `/api/users/me/*` keeps identity out of the URL
+entirely, so there is no id for anyone to change. A review is refused unless the writer
+has a **confirmed** booking that has already checked out, which is a rule the server
+enforces and the details page respects by not offering the form to strangers. `/reviews`
+collects the three answers that follow from that: what you wrote, what you still owe, and
+what hosts wrote about you. Around it sit the smaller returns — the header counting what
+you love, a dropdown where the takeover was, a confirmation page that prints as an
+eTicket, a lightbox you can swipe.
+
+The last commit before the tag is the one for whoever clones this next: `pnpm showcase`
+seeds only a database that has never been seeded, then runs the app and the design system
+together. `pnpm db:setup && pnpm dev` looks like the same thing and is not — the seed is
+idempotent by deletion, so typing that pair twice destroys the booking made the first
+time and says nothing about it. The gate for this release: 113 unit-test files, 18
+Playwright runs across seven specs on desktop and Pixel 7, and axe clean over every story
+in both themes.
+
 ### Added
 
 - **scripts:** add `pnpm showcase`, the one command to hand a new reader (`cac03da`)

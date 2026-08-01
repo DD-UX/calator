@@ -58,6 +58,24 @@ export function formatDate(iso: IsoDateType, locale = 'en-IE'): string {
   });
 }
 
+/**
+ * `2026-04-12T09:31:00.000Z` → `12 Apr 2026`. The calendar day a record was created.
+ *
+ * Reviews and bookings store a full timestamp; every screen that shows one shows the DAY.
+ * `toLocalDate` deliberately reads only `YYYY-MM-DD` — it exists to keep a date string
+ * from being shifted a day by a timezone — so a timestamp has to be narrowed before it
+ * gets there. Doing that narrowing at each callsite is how one of them forgets, and
+ * `new Date(timestamp).toLocaleDateString()` at the others is how the app ends up
+ * formatting the same kind of value two different ways on two screens.
+ *
+ * The time of day is dropped rather than displayed: "written at 09:31" answers a question
+ * nobody asked about a review, and printing a UTC clock time next to a locally-formatted
+ * date is a small lie.
+ */
+export function formatTimestamp(timestamp: string, locale = 'en-IE'): string {
+  return formatDate(timestamp.slice(0, 10), locale);
+}
+
 /** `2026-04-12` → `Sun, 12 April 2026`. For the confirmation, where the day matters. */
 export function formatDateLong(iso: IsoDateType, locale = 'en-IE'): string {
   return toLocalDate(iso).toLocaleDateString(locale, {

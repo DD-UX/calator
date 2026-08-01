@@ -1393,3 +1393,34 @@ The lesson generalizes past this bug. Gitignored state is invisible to your test
 invisible to your reading of them, and any suite whose fixtures live outside version
 control is quietly asserting that the machine is already correct. Deleting the artifact
 before the final run is now the cheapest honesty available.
+
+## C.2 — "About you" has no host, because this app has no hosts
+
+The brief for the About-you tab asks for "host avatar/name, stay link, rating, body". Three
+of those four shipped. The host did not, and the reason is worth writing down rather than
+quietly rendering a placeholder face.
+
+`guest_reviews` has `stayId`, `userId`, `rating`, `body`, `createdAt` — and no author
+column. `stays` has no `hostId` either. The `userId` on a guest review is its **subject**,
+not its author: it is the guest being reviewed, which is exactly why the route filters on
+it to build this tab. Nobody wrote these rows. In this data model the host **is** the
+stay, and the seed reflects that honestly.
+
+So "host avatar/name" is not a rendering task, it is a schema task: a nullable
+`author_id` on `guest_reviews`, a migration, a seed that invents ~24 host users and assigns
+one per stay, `GuestReviewWithStaySchema` extended with `author: PublicUserSchema`, and the
+route's join widened. That is a defensible feature — a review reads differently when a
+person's face is attached to it — but it is a data-model change wearing a UI change's
+clothes, and it would have arrived inside a commit whose subject line was "add the reviews
+page".
+
+What shipped instead does the job the avatar was there to do. The tab's ambiguity is
+genuinely dangerous — a screen of five-star reviews under a heading that says "About you"
+reads first as reviews you WROTE, which is the tab next door — and that ambiguity is
+resolved by the explainer line ("Reviews hosts left about your stays.") plus the stay each
+review is attached to. Attribution to _a place you stayed_ is the attribution the data can
+actually support. A generated avatar next to an invented name would have looked more
+complete while telling the reader something untrue.
+
+Logged as a cut, not an oversight: it belongs in "What I'd do next" as **model the host**,
+with the guest-review author as its first consumer.

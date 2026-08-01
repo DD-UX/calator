@@ -1608,3 +1608,36 @@ fix was a class or an attribute, that class or attribute is now pinned by a unit
 the measured numbers in the comment — and each of those new assertions was mutation-checked
 (break the source, watch the test fail, restore, watch it pass), because an assertion that
 cannot fail is documentation wearing a test's clothes.
+
+## F12 and F13 — two "unproven" findings, measured rather than assumed
+
+The brief asked for validation, not a rewrite: prove pagination is the server's, prove a
+favourite let go of stays let go of. Both turned out to be already correct — but "already
+correct" is only worth writing down with the measurement attached, because the alternative
+is a report that says "fine" and a reader who has to take it on faith.
+
+**F12 — server-side pagination.** Clicking _Next_ on `/stays` issues
+`GET /api/stays?page=2`, and the response body is `items: 12, total: 24, page: 2` whose
+first slug (`ljubljanica-canal-house`) is not page 1's (`alfama-tile-house`) — one page on
+the wire, not a client slicing a catalogue it already holds. `?page=99` answers `200` with
+an empty `items` and the true `total`, which is the honest answer to "past the end": an
+empty page is a fact, not an error. `?page=0` answers `400`, because zero is not a page.
+The handler pages in SQL (`LIMIT`/`OFFSET`) when no dates are asked for, and when dates
+ARE asked for it filters availability BEFORE counting and slicing — the comment above it
+records the bug that taught it to, where `total: 24` shipped with 16 items.
+
+**F13 — favourites across navigation.** Walked in a browser: favourite on `/stays` (badge
+6 → 7 instantly), `/favorites`, un-favourite there (card gone, badge 7 → 6), back through
+history (heart un-filled, badge 6), then a cold visit (same). It holds for a structural
+reason rather than a lucky one: `FavoritesProvider` sits above both routes and holds the
+one list the hearts, the header count and the `/favorites` grid all read, so a client-side
+back is a re-render of state that never went stale, and a cold visit remounts and refetches.
+There is no second cache to disagree with the first.
+
+Correct-by-construction is still worth a guard, because the construction is exactly what a
+future refactor moves. `apps/e2e/specs/favorites.spec.ts` walks that loop on both browser
+projects, reads the count out of the header's `aria-label` and asserts the DELTA (the seed
+decides the starting number, and re-seeding moves it). It was mutation-checked the only way
+that means anything for a reconciliation spec: `remove` was made to fire the `DELETE` and
+NOT update local state — the precise shape of a stale-cache bug — and the spec failed on
+the card that would not leave the list. Restored, green on desktop and mobile.

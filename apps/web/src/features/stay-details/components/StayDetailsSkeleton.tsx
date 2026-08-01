@@ -11,7 +11,9 @@ import { Skeleton } from '@calator/ui/components/Skeleton';
 
 export function StayDetailsSkeleton() {
   return (
-    <FlexItem direction="col" gap="lg" className="pb-24 md:pb-8">
+    /* `lg:pb-8` to match the content it stands in for — a twin that differs in its own
+       bottom padding shifts the page the moment the real thing arrives. */
+    <FlexItem direction="col" gap="lg" className="pb-24 lg:pb-8">
       {/* Gallery skeleton */}
       <div className="container mx-auto px-4">
         <div className="grid grid-cols-1 gap-2 md:grid-cols-4">

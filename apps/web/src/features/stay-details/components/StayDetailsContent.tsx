@@ -115,7 +115,16 @@ export function StayDetailsContent({ slug, searchParams }: StayDetailsContentPro
   const stay = stayResource.data;
 
   return (
-    <FlexItem direction="col" gap="lg" className="pb-24 md:pb-8">
+    /*
+     * The bottom padding exists to clear the fixed booking bar, so it ends where the BAR
+     * ends — `lg`, the breakpoint the bar's own `lg:hidden` uses. It said `md` before,
+     * which left a 256px-wide window (768–1023px) where the bar was still on screen and
+     * the room made for it had already been taken away. Nothing visibly broke there only
+     * because `main`'s padding and the last review's own happened to add up to a little
+     * more than the bar is tall — clearance by coincidence, which stops being clearance
+     * the moment the price wraps to two lines.
+     */
+    <FlexItem direction="col" gap="lg" className="pb-24 lg:pb-8">
       <StayDetailsGallery images={stay.images} name={stay.name} />
 
       <div className="container mx-auto grid grid-cols-1 gap-8 px-4 lg:grid-cols-3">

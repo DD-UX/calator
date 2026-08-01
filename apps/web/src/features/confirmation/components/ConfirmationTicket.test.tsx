@@ -37,9 +37,11 @@ const MOCK_BOOKING: BookingWithStayModel = {
     cleaningFeeCents: 5000,
     maxGuests: 4,
     amenities: ['WiFi', 'Kitchen'],
-    vibeTags: ['Cozy'],
     images: ['https://picsum.photos/seed/test/400/300'],
     currency: 'EUR',
+    avgRating: 4.5,
+    reviewCount: 10,
+    createdAt: '2026-01-01T00:00:00.000Z',
   },
 };
 

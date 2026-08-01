@@ -3,9 +3,14 @@
 import { notFound } from 'next/navigation';
 import { useRef } from 'react';
 
-import type { AvailabilityResponseType, ReviewsResponseType } from '@calator/schemas/api';
+import type {
+  AvailabilityResponseType,
+  ReviewableStaysResponseType,
+  ReviewsResponseType,
+} from '@calator/schemas/api';
 import type { StayDetailModel } from '@calator/schemas/stay';
 import { ApiError } from '@calator/sdk/errors';
+import { getReviewableStays } from '@calator/sdk/me';
 import { getReviews } from '@calator/sdk/reviews';
 import { getAvailability, getStayDetail } from '@calator/sdk/stays';
 import { FlexItem } from '@calator/ui/components/FlexItem';
@@ -14,6 +19,7 @@ import { StateError } from '~/features/common/components/StateError.tsx';
 import { useAsyncResource } from '~/features/common/hooks/useAsyncResource.ts';
 import { useInitialLoad } from '~/features/common/hooks/useInitialLoad.ts';
 
+import { canReviewStay } from '../helpers/review-eligibility.helpers.ts';
 import { StayDetailsBookingPanel } from './StayDetailsBookingPanel.tsx';
 import { StayDetailsGallery } from './StayDetailsGallery.tsx';
 import { StayDetailsMain } from './StayDetailsMain.tsx';
@@ -25,10 +31,16 @@ import { StayDetailsSkeleton } from './StayDetailsSkeleton.tsx';
  * data crosses the wire through the SDK hitting `/api/*` (AGENTS.md, CSR by design).
  * The page itself is the thin shell; this is where the fetch orchestration lives.
  *
- * Three resources: the stay detail, its availability, and its reviews. Fetched in one
- * imperative flow at initial load, keyed off the slug (a different slug is a different
- * resource). Unknown slug → SDK throws 404 → turned into Next's not-found rather than
- * a generic error box.
+ * Four resources: the stay detail, its availability, its reviews, and the traveller's
+ * reviewable stays. Fetched in one imperative flow at initial load, keyed off the slug
+ * (a different slug is a different resource). Unknown slug → SDK throws 404 → turned into
+ * Next's not-found rather than a generic error box.
+ *
+ * The fourth is the odd one out and is treated as such: it answers "may this person write
+ * about this place", it decides one sentence, and it has NO error state. If it fails the
+ * page renders exactly as it does for someone who has never been here — the pointer to
+ * My Reviews is an enhancement, and an error box explaining that an enhancement did not
+ * load is worse than the enhancement's absence.
  */
 
 export interface StayDetailsContentProps {
@@ -55,8 +67,16 @@ export function StayDetailsContent({ slug, searchParams }: StayDetailsContentPro
     return getReviews(stayIdRef.current, {}, signal);
   });
 
-  // Initial load: fetch all three in sequence (stay first, then availability + reviews)
+  const reviewableResource = useAsyncResource<ReviewableStaysResponseType>((signal) =>
+    getReviewableStays(signal),
+  );
+
+  // Initial load: the stay first, then the two resources that need its id.
   useInitialLoad(async () => {
+    // Not one of them — this feed is keyed on the SESSION, not the stay, so it does not
+    // wait a round trip to learn an id it never sends.
+    void reviewableResource.load();
+
     const stay = await stayResource.load();
     if (stay) {
       // Set the ref so the dependent fetchers can read the real stay ID
@@ -102,10 +122,10 @@ export function StayDetailsContent({ slug, searchParams }: StayDetailsContentPro
         <div className="lg:col-span-2">
           <StayDetailsMain stay={stay} />
           <StayDetailsReviews
-            stayId={stay.id}
             reviewsResource={reviewsResource}
             avgRating={stay.avgRating}
             reviewCount={stay.reviewCount}
+            canReview={canReviewStay(reviewableResource.data?.items, stay.id)}
           />
         </div>
 

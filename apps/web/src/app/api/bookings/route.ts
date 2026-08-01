@@ -12,6 +12,7 @@ import { BLOCKING_BOOKING_STATUS, toBlockedRanges } from '~/server/availability.
 import { generateConfirmationCode } from '~/server/booking.helpers.ts';
 import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
 import { requireSessionUserId } from '~/server/identity.helpers.ts';
+import { readJsonBody } from '~/server/request.helpers.ts';
 import { badRequest, conflict, notFound, unauthorized } from '~/server/response.helpers.ts';
 import { withRoute } from '~/server/route.helpers.ts';
 
@@ -40,8 +41,12 @@ export const POST = withRoute('POST /api/bookings', async (req): Promise<NextRes
     return unauthorized('You must be signed in to create a booking.');
   }
 
-  const body = await req.json();
-  const validated = CreateBookingInputSchema.safeParse(body);
+  const body = await readJsonBody(req);
+  if (!body.ok) {
+    return badRequest('Request body must be valid JSON.');
+  }
+
+  const validated = CreateBookingInputSchema.safeParse(body.value);
   if (!validated.success) {
     return badRequest('Invalid booking data.', validated.error);
   }

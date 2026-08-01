@@ -355,10 +355,28 @@ export function StayDetailsGallery({ images, name }: StayDetailsGalleryProps) {
               onPointerUp={handleSwipeEnd}
               className="flex min-h-0 w-full flex-1 items-center justify-center px-4 pt-6 pb-14 sm:px-20 sm:pt-10 sm:pb-16"
             >
+              {/*
+                `draggable={false}` IS THE SWIPE, on anything with a mouse.
+
+                An `<img>` is natively draggable, and the native drag is what the browser
+                starts the moment a press turns into a movement across one. Measured on the
+                sequence a real drag produces: `pointerdown` → `mousedown` → `dragstart` →
+                and then nothing. No `pointerup` is ever delivered, so `handleSwipeEnd`
+                never runs, the distance is never measured, and the carousel sits on the
+                image it was already showing while a translucent ghost of the photograph
+                follows the cursor around the page.
+
+                The comment above claims one pair of handlers covers "finger, stylus and
+                mouse-drag". Two of those three were true: touch and pen do not start the
+                native image drag, which is exactly why this survived both a unit test built
+                on synthetic pointer events and a manual pass on a phone. Turning the native
+                drag off is what makes the third one true as well.
+              */}
               <ImageWithFallback
                 src={images[lightboxIndex] ?? ''}
                 alt={`${name} - image ${lightboxIndex + 1}`}
-                className="max-h-full max-w-full object-contain"
+                draggable={false}
+                className="max-h-full max-w-full object-contain select-none"
               />
             </div>
 

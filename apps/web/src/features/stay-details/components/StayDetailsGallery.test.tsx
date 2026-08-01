@@ -208,6 +208,28 @@ describe('StayDetailsGallery', () => {
   });
 
   /**
+   * An attribute assertion, and the swipe tests above are exactly why it has to be one.
+   *
+   * They drive the carousel with synthetic pointer events, so they pass whether or not the
+   * browser would have let the gesture finish — and in a real browser it did not. An `<img>`
+   * is natively draggable; measured in Chromium, a mouse drag across the photograph produced
+   * `pointerdown` → `mousedown` → `dragstart` and then NO `pointerup` at all, so the distance
+   * was never measured and the carousel never moved. jsdom has no native drag, which is
+   * precisely how a green suite and a broken gesture managed to coexist.
+   *
+   * Touch and pen never start that drag, so the bug was invisible on a phone too. The
+   * attribute is the whole fix, so the attribute is what gets pinned.
+   */
+  it('turns off the native image drag that would eat the swipe', async () => {
+    const user = userEvent.setup();
+    render(<StayDetailsGallery images={IMAGES} name="Test Stay" />);
+
+    await user.click(galleryTrigger(0));
+
+    expect(screen.getByAltText('Test Stay - image 1')).toHaveAttribute('draggable', 'false');
+  });
+
+  /**
    * The phone's only route to images 2..N, and the reason it is safe to hide the
    * thumbnails there: the featured photograph is the trigger, and the badge says so.
    *

@@ -118,6 +118,17 @@ export const POST = withRoute<ReviewsParamsType>(
   async (req, context): Promise<NextResponse> => {
     const { slug } = await context.params;
 
+    // Identity FIRST, body second — the same order `POST /api/bookings` uses, and for
+    // the same reason: answering "your rating must be an integer" to someone with no
+    // session hands out a readable map of the schema to a caller who cannot write
+    // anything anyway. 401 is also the truer answer, since the request fails on identity
+    // regardless of what the body says.
+    const authorId = await requireSessionUserId();
+
+    if (authorId === null) {
+      return unauthorized('You must be signed in to write a review.');
+    }
+
     const body = await readJsonBody(req);
     if (!body.ok) {
       return badRequest('Request body must be valid JSON.');
@@ -129,13 +140,6 @@ export const POST = withRoute<ReviewsParamsType>(
     }
 
     const input = validated.data;
-
-    // Resolve author identity server-side; writing a review requires a session
-    const authorId = await requireSessionUserId();
-
-    if (authorId === null) {
-      return unauthorized('You must be signed in to write a review.');
-    }
 
     const db = await getDbWithForeignKeys();
 

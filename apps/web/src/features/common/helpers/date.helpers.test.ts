@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatDate,
   formatDateLong,
+  formatDateLongParts,
   formatDateRange,
   formatGuests,
   formatNights,
@@ -75,6 +76,34 @@ describe('date.helpers', () => {
       // No comma after the weekday: that is ICU's `en-IE` pattern, not an oversight.
       // The assertion follows the locale rather than an English-US intuition about it.
       expect(formatDateLong('2026-04-12')).toBe('Sun 12 April 2026');
+    });
+  });
+
+  describe('formatDateLongParts', () => {
+    it('separates the weekday from the date without splitting on punctuation', () => {
+      // This helper exists because the eTicket split `formatDateLong` on ', ' — a comma
+      // the test above already recorded that `en-IE` does not emit. The split returned
+      // `undefined` for the date, React rendered nothing, and the ticket's biggest line
+      // went blank in production while every test stayed green.
+      expect(formatDateLongParts('2026-04-12')).toEqual({
+        weekday: 'Sun',
+        date: '12 April 2026',
+      });
+    });
+
+    it('leaves no separator stranded at the front of the date', () => {
+      // `en-US` DOES use a comma, so this is the locale that would leak ", " into the
+      // date if the literal following the weekday were not dropped with it.
+      expect(formatDateLongParts('2026-04-12', 'en-US')).toEqual({
+        weekday: 'Sun',
+        date: 'April 12, 2026',
+      });
+    });
+
+    it('recombines into the same string the one-line formatter produces', () => {
+      const { weekday, date } = formatDateLongParts('2026-04-12');
+
+      expect(`${weekday} ${date}`).toBe(formatDateLong('2026-04-12'));
     });
   });
 

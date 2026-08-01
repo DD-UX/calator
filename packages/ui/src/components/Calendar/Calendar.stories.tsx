@@ -156,6 +156,36 @@ export const MultipleMonths: Story = {
   },
 };
 
+/**
+ * The regression this story exists to catch: a calendar in a container far wider than it is.
+ *
+ * The booking sheet below `lg` is as wide as the window, and the calendar used to fill it —
+ * a 252px grid pinned to the left of a 1000px box, with `nav` (absolutely positioned across
+ * the root) throwing the two chevrons out to the far edges, several hundred pixels from the
+ * month they page. The frame is what makes it visible: in a centered story with no container
+ * the bug cannot appear at all, which is exactly why it shipped.
+ *
+ * The border is the container, not the component. If the calendar is not sized to its own
+ * grid and centered inside that border, this has regressed.
+ */
+export const InAWideContainer: Story = {
+  parameters: { layout: 'padded' },
+  render: function InAWideContainerStory() {
+    const [selected, setSelected] = useState<DateRange | undefined>();
+
+    return (
+      <div className="border-border-subtle w-full max-w-4xl rounded-lg border border-dashed p-4">
+        <Calendar
+          mode="range"
+          defaultMonth={DEMO_MONTH}
+          selected={selected}
+          onSelect={setSelected}
+        />
+      </div>
+    );
+  },
+};
+
 export const WithFooter: Story = {
   render: function WithFooterStory() {
     const [selected, setSelected] = useState<DateRange | undefined>({

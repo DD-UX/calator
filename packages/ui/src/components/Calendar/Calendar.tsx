@@ -51,7 +51,23 @@ export function Calendar({
       showOutsideDays={showOutsideDays}
       className={cn('p-3', className)}
       classNames={{
-        root: cn('bg-surface rounded-xl shadow-md'),
+        /**
+         * `w-fit mx-auto`: A CALENDAR HAS AN INTRINSIC SIZE AND SHOULD NOT BE STRETCHED.
+         *
+         * A month is seven columns of `w-9` — about 252px, whatever the container is. With
+         * the root left to fill its parent, everything inside kept its real width and sat
+         * flush left in the leftover space, and `nav` (which is `absolute inset-x-0`, so it
+         * spans whatever the root spans) threw the two chevrons out to the far edges. In the
+         * full-width sheet the phone and tablet open, that put "next month" roughly 700px
+         * away from the month it advances, with a field of empty surface between them.
+         *
+         * Sizing to content fixes both halves at once: the grid is the width of the grid,
+         * and the nav can only be as wide as the grid, so the arrows land back on the ends
+         * of the caption row where they belong. `mx-auto` then centers the whole instrument
+         * in whatever it was given — in a narrow side panel that is a no-op, and in a wide
+         * sheet it is the difference between a considered layout and an accident.
+         */
+        root: cn('bg-surface mx-auto w-fit rounded-xl shadow-md'),
         /**
          * The nav is a SIBLING of the months in v10, not a child of the caption —
          * react-day-picker's own stylesheet is what lifts it onto the header row, and

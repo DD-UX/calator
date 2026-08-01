@@ -10,6 +10,13 @@ when a phase lands and the full gate is green.
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-08-01 — Documentation only — the hosted path written down, and a guardrail described honestly
+
+### Documentation
+
+- say how to run this against a hosted database, and stop overselling a guardrail (`5a4cdbb`)
+- describe the 0.5.0 release in prose (`b963bc5`)
+
 ## [0.5.0] — 2026-08-01 — The account remembers — reviews you wrote, stays you saved, mutations that ask who you are
 
 A review round of the 0.4.0 tree turned up thirteen findings, and working through them
@@ -301,3 +308,4 @@ three cannot drift apart. No product code yet.
 [0.4.0]: https://github.com/DD-UX/calator/compare/v0.3.2...v0.4.0
 [0.4.1]: https://github.com/DD-UX/calator/compare/v0.4.0...v0.4.1
 [0.5.0]: https://github.com/DD-UX/calator/compare/v0.4.1...v0.5.0
+[0.5.1]: https://github.com/DD-UX/calator/compare/v0.5.0...v0.5.1

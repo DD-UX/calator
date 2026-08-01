@@ -283,6 +283,37 @@ describe('buildSeedData — it is worth demoing', () => {
     expect(flagged.length).toBeGreaterThanOrEqual(3);
   });
 
+  /**
+   * The other half of "Maya has two past bookings without a review" above. That test
+   * keeps the "To review" tab populated; this one keeps "Written" populated, and the two
+   * are a pair on purpose — the tabs draw from the same finished trips, so satisfying
+   * one by starving the other is the failure mode. Four past trips is what buys both.
+   *
+   * The flagged row is the load-bearing one. A held review is invisible on the stay's
+   * public list, so its author is the only person the app can show it to, which makes
+   * "Written" the one screen where the held chip can appear at all. Seeded, it is
+   * reachable on first load; unseeded, a reviewer would have to write a review AND trip
+   * the spam filter to see a state the app already supports.
+   */
+  it('gives the demo user a written review of each status so both tabs open full', () => {
+    const DEMO_USER_ID = 'usr_maya';
+    const byMaya = data.reviews.filter((review) => review.authorId === DEMO_USER_ID);
+
+    expect(byMaya.filter((review) => review.status === 'published')).toHaveLength(1);
+    expect(byMaya.filter((review) => review.status === 'flagged')).toHaveLength(1);
+
+    // Written about trips she took, not stays she merely browsed — the endpoint behind
+    // this tab joins reviews to bookings, and a review with no trip under it would be
+    // seed data the app itself would refuse to create.
+    const stayedAt = new Set(
+      data.bookings
+        .filter((booking) => booking.userId === DEMO_USER_ID && booking.checkOut < ANCHOR)
+        .map((booking) => booking.stayId),
+    );
+
+    for (const review of byMaya) expect(stayedAt.has(review.stayId), review.id).toBe(true);
+  });
+
   it('spreads ratings across the scale so sorting has something to sort', () => {
     const ratings = new Set(data.reviews.map((review) => review.rating));
     expect(ratings.size).toBeGreaterThanOrEqual(4);

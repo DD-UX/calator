@@ -33,7 +33,21 @@ export function DropdownMenu({ children, ...props }: DropdownMenuProps) {
 
   return (
     <OverlayOpenProvider open={openState.open}>
-      <DropdownMenuPrimitive.Root {...openState}>{children}</DropdownMenuPrimitive.Root>
+      {/*
+       * NOT modal, which is Radix's default and is wrong for a menu.
+       *
+       * A modal menu marks everything outside its portal `aria-hidden` — in this app that
+       * is the entire page, trigger included — and then leaves those elements focusable.
+       * A screen-reader user tabbing out of the menu lands inside a subtree that has been
+       * declared not to exist; axe calls it `aria-hidden-focus` and it is right to. Modal
+       * also locks body scroll, which a dialog has earned and an account menu has not.
+       *
+       * Radix keeps everything a menu actually needs without it: arrow-key roving focus,
+       * Esc to close, outside-click to dismiss, focus returned to the trigger.
+       */}
+      <DropdownMenuPrimitive.Root modal={false} {...openState}>
+        {children}
+      </DropdownMenuPrimitive.Root>
     </OverlayOpenProvider>
   );
 }

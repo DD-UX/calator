@@ -8,6 +8,7 @@ import {
   DialogClose,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from './Dialog.tsx';
@@ -89,6 +90,63 @@ describe('Dialog', () => {
     );
 
     expect(screen.getByText('Custom content')).toBeTruthy();
+  });
+
+  /**
+   * A layout assertion, which is normally a smell — jsdom computes no geometry, so
+   * this can only read back the class. It earns its place because the alternative
+   * is a screenshot diff for a rule that is one token wide, and because the bug it
+   * pins was found by eye and would be found by eye again: the footer laid its
+   * actions out from the LEADING edge, so "Cancel / Submit review" sat under the
+   * form's first field instead of under the corner the pointer ends up in.
+   */
+  it('trails its actions on the row layout', () => {
+    render(
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm booking</DialogTitle>
+          </DialogHeader>
+          <DialogFooter>
+            <button type="button">Cancel</button>
+            <button type="submit">Confirm</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    const footer = screen.getByText('Confirm').parentElement;
+    expect(footer).toHaveClass('sm:justify-end');
+    // Only on the row. Stacked, the primary's prominence comes from `flex-col-reverse`
+    // putting it on top, and justifying a cross-stacked column means nothing.
+    expect(footer).toHaveClass('flex-col-reverse');
+    expect(footer).not.toHaveClass('justify-end');
+  });
+
+  /**
+   * The padding contract, pinned from the side that broke: a consumer reached for
+   * `p-6` on the surface expecting one gutter and got the header's and the footer's
+   * doubled to 48px while the body stayed on 24. The surface owns no padding so the
+   * gallery lightbox can bleed an image to its corners.
+   */
+  it('leaves the surface padding-free and lets header and footer own theirs', () => {
+    render(
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm booking</DialogTitle>
+          </DialogHeader>
+          <DialogFooter>
+            <button type="submit">Confirm</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    const surface = screen.getByRole('dialog');
+    expect(surface.className).not.toMatch(/(^|\s)p-\d/);
+    expect(screen.getByText('Confirm booking').parentElement).toHaveClass('px-6', 'pt-6');
+    expect(screen.getByText('Confirm').parentElement).toHaveClass('px-6', 'pb-6');
   });
 
   /**

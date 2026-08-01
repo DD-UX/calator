@@ -53,6 +53,12 @@ export interface DialogContentProps extends PropsWithChildren {
  * `open &&` gate is what `AnimatePresence` actually watches — without it the
  * subtree is permanently present, so nothing ever animates out and a closed
  * dialog keeps a full-screen overlay over the page.
+ *
+ * THE SURFACE HAS NO PADDING. `DialogHeader` and `DialogFooter` carry their own,
+ * and a body block between them owns its `px-6`. That is what lets the gallery
+ * lightbox bleed an image to the corners without fighting a gutter it never
+ * asked for. Passing `p-6` here does not centralize the gutter — it stacks on
+ * top of the header's and the footer's and leaves the body behind.
  */
 export function DialogContent({ className, children }: DialogContentProps) {
   const reducedMotion = useReducedMotion();
@@ -135,9 +141,28 @@ export interface DialogFooterProps extends PropsWithChildren {
   className?: string;
 }
 
+/**
+ * DialogFooter — the action row.
+ *
+ * The padding lives HERE, not on `DialogContent`, and the same is true of
+ * `DialogHeader`: the surface is padding-free so a gallery lightbox can bleed an
+ * image to its corners while a form still gets a 24px gutter. The consequence is a
+ * contract consumers must honour — a body block between header and footer owns its
+ * own `px-6`, and adding `p-6` to `DialogContent` does not centralize the gutter, it
+ * doubles the header's and the footer's while leaving the body on 24.
+ *
+ * `sm:justify-end` because a modal's actions belong on the trailing edge, where a
+ * pointer already is after reading the content and where every other dialog in the
+ * world puts them. It is scoped to `sm:` on purpose: below that the row becomes
+ * `flex-col-reverse` full-width buttons, and justification along a cross-stacked
+ * column is meaningless — the primary action's prominence there comes from being on
+ * top, which the reversal already gives it.
+ */
 export function DialogFooter({ className, children }: DialogFooterProps) {
   return (
-    <div className={cn('flex flex-col-reverse gap-2 px-6 pb-6 sm:flex-row', className)}>
+    <div
+      className={cn('flex flex-col-reverse gap-2 px-6 pb-6 sm:flex-row sm:justify-end', className)}
+    >
       {children}
     </div>
   );

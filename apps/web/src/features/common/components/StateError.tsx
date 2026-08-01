@@ -7,6 +7,12 @@ import { Button } from '@calator/ui/components/Button';
 import { FlexItem } from '@calator/ui/components/FlexItem';
 import { cn } from '@calator/ui/lib/cn';
 
+import type { HeadingLevelType } from '~/features/common/constants/heading-level.constants.ts';
+import {
+  DEFAULT_HEADING_LEVEL,
+  HEADING_LEVEL,
+} from '~/features/common/constants/heading-level.constants.ts';
+
 /**
  * "Something went wrong" — said specifically, with a way out.
  *
@@ -54,6 +60,11 @@ export interface StateErrorProps {
   /** Absent means unrecoverable; present renders the retry button. */
   onRetry?: () => void;
   title?: string;
+  /**
+   * How deep this block sits. `2` replaces a page, `3` is a section of one, `4` a
+   * subsection — see `heading-level.constants.ts` for why the default is the shallow one.
+   */
+  level?: HeadingLevelType;
   className?: string;
 }
 
@@ -61,8 +72,11 @@ export function StateError({
   error,
   onRetry,
   title = 'That did not load',
+  level = DEFAULT_HEADING_LEVEL,
   className,
 }: StateErrorProps) {
+  const Heading = HEADING_LEVEL[level];
+
   return (
     <FlexItem
       role="alert"
@@ -73,7 +87,7 @@ export function StateError({
       className={cn('px-6 py-16 text-center', className)}
     >
       <AlertTriangle className="text-danger mb-1 size-8" strokeWidth={1.5} aria-hidden="true" />
-      <h2 className="text-ink text-lg font-semibold">{title}</h2>
+      <Heading className="text-ink text-lg font-semibold">{title}</Heading>
       <p className="text-ink-muted max-w-prose text-sm">{messageForError(error)}</p>
       {onRetry ? (
         <Button variant="secondary" onClick={onRetry} className="mt-3">

@@ -17,6 +17,7 @@ export const ROUTES = {
   welcome: '/',
   stays: '/stays',
   favorites: '/favorites',
+  reviews: '/reviews',
   stay: (slug: StayModel['slug']) => `/stays/${encodeURIComponent(slug)}`,
   checkout: (slug: StayModel['slug']) => `/stays/${encodeURIComponent(slug)}/checkout`,
   confirmation: (code: BookingModel['confirmationCode']) => `/bookings/${encodeURIComponent(code)}`,

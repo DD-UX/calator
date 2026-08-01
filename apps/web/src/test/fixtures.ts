@@ -1,8 +1,11 @@
 import type { FavoriteWithStayModel } from '@calator/schemas/favorite';
-import type { ReviewWithAuthorModel } from '@calator/schemas/review';
-import type { StayDetailModel, StayModel } from '@calator/schemas/stay';
+import type { GuestReviewWithStayModel } from '@calator/schemas/guest-review';
+import type { ReviewWithAuthorModel, ReviewWithStayModel } from '@calator/schemas/review';
+import type { ReviewableStayModel } from '@calator/schemas/reviewable-stay';
+import type { StayDetailModel, StayModel, StayRefModel } from '@calator/schemas/stay';
 import type { PublicUserModel, UserModel } from '@calator/schemas/user';
 import { REVIEW_STATUS } from '@calator/schemas/constants';
+import { StayRefSchema } from '@calator/schemas/stay';
 
 /**
  * Domain objects for tests, built from the schemas rather than typed by hand.
@@ -86,6 +89,63 @@ export function makeReview(overrides: Partial<ReviewWithAuthorModel> = {}): Revi
     status: REVIEW_STATUS.published,
     createdAt: '2026-02-15T00:00:00.000Z',
     author: makePublicUser(),
+    ...overrides,
+  };
+}
+
+/**
+ * The trimmed stay every `/users/me` feed carries.
+ *
+ * Built by running the real `pick` over a real stay rather than by hand-listing seven
+ * fields: the day `StayRefSchema` gains or loses one, this fixture follows it for free
+ * instead of quietly handing tests a shape the endpoint no longer returns.
+ */
+export function makeStayRef(stay: StayModel = makeStay()): StayRefModel {
+  return StayRefSchema.parse(stay);
+}
+
+/** A finished trip the "To review" tab would offer. */
+export function makeReviewableStay(
+  overrides: Partial<ReviewableStayModel> = {},
+): ReviewableStayModel {
+  return {
+    bookingId: 'bkg_alfama',
+    checkIn: '2026-03-10',
+    checkOut: '2026-03-14',
+    stay: makeStayRef(),
+    ...overrides,
+  };
+}
+
+/** A review this user wrote — the "Written" tab's row. */
+export function makeReviewWithStay(
+  overrides: Partial<ReviewWithStayModel> = {},
+): ReviewWithStayModel {
+  return {
+    id: 'rev_written',
+    stayId: makeStay().id,
+    authorId: makeUser().id,
+    rating: 4,
+    body: 'The staircase is steep and the tiles are worth every step of it.',
+    status: REVIEW_STATUS.published,
+    createdAt: '2026-03-15T09:31:00.000Z',
+    stay: makeStayRef(),
+    ...overrides,
+  };
+}
+
+/** A review a host wrote about this user — the "About you" tab's row. */
+export function makeGuestReview(
+  overrides: Partial<GuestReviewWithStayModel> = {},
+): GuestReviewWithStayModel {
+  return {
+    id: 'grev_alfama',
+    stayId: makeStay().id,
+    userId: makeUser().id,
+    rating: 5,
+    body: 'Left the place spotless and watered the plants unasked. Welcome back any time.',
+    createdAt: '2026-03-16T09:31:00.000Z',
+    stay: makeStayRef(),
     ...overrides,
   };
 }

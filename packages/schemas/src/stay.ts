@@ -37,6 +37,23 @@ export const StaySchema = z.object({
 export type StayModel = z.infer<typeof StaySchema>;
 
 /**
+ * A stand-in for the stay, carrying only what personal records (reviews, guest reviews,
+ * bookings) need to render the context without embedding the entire stay. Reuse this
+ * wherever a stay is joined onto a personal record — one shape, not three.
+ */
+export const StayRefSchema = StaySchema.pick({
+  id: true,
+  slug: true,
+  name: true,
+  type: true,
+  city: true,
+  country: true,
+  images: true,
+});
+
+export type StayRefModel = z.infer<typeof StayRefSchema>;
+
+/**
  * Authored at seed time to read like an LLM summary distilled from that stay's
  * reviews — which is what it is standing in for.
  */

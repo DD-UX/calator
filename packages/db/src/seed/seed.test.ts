@@ -91,6 +91,7 @@ describe('buildSeedData — identity', () => {
     expect(duplicatesIn(idsOf(data.users))).toEqual([]);
     expect(duplicatesIn(idsOf(data.stays))).toEqual([]);
     expect(duplicatesIn(idsOf(data.reviews))).toEqual([]);
+    expect(duplicatesIn(idsOf(data.guestReviews))).toEqual([]);
     expect(duplicatesIn(idsOf(data.blockedDates))).toEqual([]);
     expect(duplicatesIn(idsOf(data.bookings))).toEqual([]);
   });
@@ -125,6 +126,10 @@ describe('buildSeedData — referential integrity', () => {
     for (const review of data.reviews) {
       expect(stayIds.has(review.stayId), review.id).toBe(true);
       expect(userIds.has(review.authorId), review.id).toBe(true);
+    }
+    for (const guestReview of data.guestReviews) {
+      expect(stayIds.has(guestReview.stayId), guestReview.id).toBe(true);
+      expect(userIds.has(guestReview.userId), guestReview.id).toBe(true);
     }
     for (const blocked of data.blockedDates) expect(stayIds.has(blocked.stayId)).toBe(true);
     for (const summary of data.staySummaries) expect(stayIds.has(summary.stayId)).toBe(true);
@@ -239,6 +244,32 @@ describe('buildSeedData — the calendar is consistent', () => {
   });
 });
 
+describe('buildSeedData — guest reviews', () => {
+  it('ensures every guest review rating is an integer 1–5', () => {
+    for (const guestReview of data.guestReviews) {
+      expect(Number.isInteger(guestReview.rating), guestReview.id).toBe(true);
+      expect(guestReview.rating, guestReview.id).toBeGreaterThanOrEqual(1);
+      expect(guestReview.rating, guestReview.id).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('ensures Maya has at least two past bookings without a review by her', () => {
+    const DEMO_USER_ID = 'usr_maya';
+    const pastBookings = data.bookings.filter(
+      (booking) => booking.userId === DEMO_USER_ID && booking.checkOut < ANCHOR
+    );
+    const mayaReviewedStays = new Set(
+      data.reviews.filter((review) => review.authorId === DEMO_USER_ID).map((review) => review.stayId)
+    );
+    const eligibleBookings = pastBookings.filter(
+      (booking) => !mayaReviewedStays.has(booking.stayId)
+    );
+
+    // The "To review" tab must not be empty on first visit.
+    expect(eligibleBookings.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe('buildSeedData — it is worth demoing', () => {
   it('carries enough stays, reviews and cities to exercise the filters', () => {
     expect(data.stays.length).toBeGreaterThanOrEqual(20);
@@ -250,6 +281,37 @@ describe('buildSeedData — it is worth demoing', () => {
   it('includes flagged reviews so the moderation queue is not empty', () => {
     const flagged = data.reviews.filter((review) => review.status === 'flagged');
     expect(flagged.length).toBeGreaterThanOrEqual(3);
+  });
+
+  /**
+   * The other half of "Maya has two past bookings without a review" above. That test
+   * keeps the "To review" tab populated; this one keeps "Written" populated, and the two
+   * are a pair on purpose — the tabs draw from the same finished trips, so satisfying
+   * one by starving the other is the failure mode. Four past trips is what buys both.
+   *
+   * The flagged row is the load-bearing one. A held review is invisible on the stay's
+   * public list, so its author is the only person the app can show it to, which makes
+   * "Written" the one screen where the held chip can appear at all. Seeded, it is
+   * reachable on first load; unseeded, a reviewer would have to write a review AND trip
+   * the spam filter to see a state the app already supports.
+   */
+  it('gives the demo user a written review of each status so both tabs open full', () => {
+    const DEMO_USER_ID = 'usr_maya';
+    const byMaya = data.reviews.filter((review) => review.authorId === DEMO_USER_ID);
+
+    expect(byMaya.filter((review) => review.status === 'published')).toHaveLength(1);
+    expect(byMaya.filter((review) => review.status === 'flagged')).toHaveLength(1);
+
+    // Written about trips she took, not stays she merely browsed — the endpoint behind
+    // this tab joins reviews to bookings, and a review with no trip under it would be
+    // seed data the app itself would refuse to create.
+    const stayedAt = new Set(
+      data.bookings
+        .filter((booking) => booking.userId === DEMO_USER_ID && booking.checkOut < ANCHOR)
+        .map((booking) => booking.stayId),
+    );
+
+    for (const review of byMaya) expect(stayedAt.has(review.stayId), review.id).toBe(true);
   });
 
   it('spreads ratings across the scale so sorting has something to sort', () => {

@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { API_ERROR_CODE } from '@calator/schemas/api';
 
-import { ApiError, isApiError } from './errors.ts';
+import { ApiError, isApiError, isForbidden, isUnauthorized } from './errors.ts';
 
 describe('ApiError', () => {
   it('should create an ApiError with all fields', () => {
@@ -57,6 +57,18 @@ describe('ApiError', () => {
     expect(error.code).toBe('conflict');
     expect(error.message).toBe('These dates are no longer available');
     expect(error.issues?.fieldErrors?.checkIn).toEqual(['Dates conflict with an existing booking']);
+  });
+
+  it('should map 401 to unauthorized', () => {
+    const error = ApiError.fromUnknownErrorResponse(401, 'Unauthorized');
+    expect(error.status).toBe(401);
+    expect(error.code).toBe('unauthorized');
+  });
+
+  it('should map 403 to forbidden', () => {
+    const error = ApiError.fromUnknownErrorResponse(403, 'Forbidden');
+    expect(error.status).toBe(403);
+    expect(error.code).toBe('forbidden');
   });
 
   it('should synthesize a code from status when the body is not JSON', () => {
@@ -143,5 +155,53 @@ describe('isApiError', () => {
     } else {
       throw new Error('Type guard failed');
     }
+  });
+});
+
+describe('isUnauthorized / isForbidden', () => {
+  const unauthorized = new ApiError(401, API_ERROR_CODE.unauthorized, 'You must be signed in.');
+  const forbidden = new ApiError(403, API_ERROR_CODE.forbidden, 'You have not stayed here.');
+
+  it('tells the two refusals apart', () => {
+    // The whole point: they arrive at the same catch and mean opposite things. One is
+    // fixed by signing in; the other is not, and offering the gate for it sends someone
+    // in a circle.
+    expect(isUnauthorized(unauthorized)).toBe(true);
+    expect(isForbidden(unauthorized)).toBe(false);
+
+    expect(isForbidden(forbidden)).toBe(true);
+    expect(isUnauthorized(forbidden)).toBe(false);
+  });
+
+  it('ignores other API errors', () => {
+    const conflict = new ApiError(409, API_ERROR_CODE.conflict, 'Those dates just went.');
+
+    expect(isUnauthorized(conflict)).toBe(false);
+    expect(isForbidden(conflict)).toBe(false);
+  });
+
+  it('returns false for anything that is not an ApiError', () => {
+    expect(isUnauthorized(new Error('403'))).toBe(false);
+    expect(isForbidden(null)).toBe(false);
+    expect(isForbidden({ code: 'forbidden' })).toBe(false);
+  });
+
+  it('narrows to ApiError so the message can be shown', () => {
+    const error: unknown = forbidden;
+
+    if (isForbidden(error)) {
+      // The server writes these for a human and they name the condition that would lift
+      // the refusal, so rendering `error.message` directly is the intended use.
+      expect(error.message).toBe('You have not stayed here.');
+    } else {
+      throw new Error('Type guard failed');
+    }
+  });
+
+  it('recognises a refusal whose code was synthesized from the status', () => {
+    // A proxy can mangle the body; `statusToCode` still yields the right code, and these
+    // guards read `code` precisely so both routes into an ApiError land the same way.
+    expect(isUnauthorized(ApiError.fromUnknownErrorResponse(401, '<html>nope</html>'))).toBe(true);
+    expect(isForbidden(ApiError.fromUnknownErrorResponse(403, ''))).toBe(true);
   });
 });

@@ -71,4 +71,36 @@ describe('Badge', () => {
     const badge = screen.getByTestId('badge');
     expect(badge).toHaveAttribute('title', 'Badge title');
   });
+
+  it('applies stay-type color when stayType is provided', () => {
+    render(<Badge stayType="hotel">Hotel</Badge>);
+    const badge = screen.getByText('Hotel');
+    expect(badge.className).toContain('bg-type-hotel-soft');
+    expect(badge.className).toContain('text-type-hotel');
+  });
+
+  it('stayType overrides variant when both are provided', () => {
+    render(
+      <Badge variant="accent" stayType="cabin">
+        Cabin
+      </Badge>,
+    );
+    const badge = screen.getByText('Cabin');
+    // Should use type colors, not accent
+    expect(badge.className).toContain('bg-type-cabin-soft');
+    expect(badge.className).toContain('text-type-cabin');
+    expect(badge.className).not.toContain('bg-accent-soft');
+  });
+
+  it('supports all stay types with correct color classes', () => {
+    const types = ['hotel', 'apartment', 'cabin', 'unique'] as const;
+
+    types.forEach((type) => {
+      const { unmount } = render(<Badge stayType={type}>{type}</Badge>);
+      const badge = screen.getByText(type);
+      expect(badge.className).toContain(`bg-type-${type}-soft`);
+      expect(badge.className).toContain(`text-type-${type}`);
+      unmount();
+    });
+  });
 });

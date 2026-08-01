@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@calator/sdk/errors';
 
-import { makeStayDetail } from '~/test/fixtures.ts';
+import { makeReviewableStay, makeStay, makeStayDetail, makeStayRef } from '~/test/fixtures.ts';
 
 import { StayDetailsContent } from './StayDetailsContent.tsx';
 
@@ -22,10 +22,16 @@ vi.mock('@calator/sdk/reviews', () => ({
   getReviews: vi.fn(),
 }));
 
+vi.mock('@calator/sdk/me', () => ({
+  getReviewableStays: vi.fn(),
+}));
+
 const mockStays = vi.mocked(await import('@calator/sdk/stays'));
 const mockReviews = vi.mocked(await import('@calator/sdk/reviews'));
+const mockMe = vi.mocked(await import('@calator/sdk/me'));
 
-// Mock child components to test orchestration in isolation
+// Mock child components to test orchestration in isolation. Reviews reports the one prop
+// this orchestrator actually decides — whether the traveller may write about this stay.
 vi.mock('./StayDetailsGallery.tsx', () => ({
   StayDetailsGallery: () => <div data-testid="gallery">Gallery</div>,
 }));
@@ -33,7 +39,9 @@ vi.mock('./StayDetailsMain.tsx', () => ({
   StayDetailsMain: () => <div data-testid="main">Main</div>,
 }));
 vi.mock('./StayDetailsReviews.tsx', () => ({
-  StayDetailsReviews: () => <div data-testid="reviews">Reviews</div>,
+  StayDetailsReviews: ({ canReview }: { canReview: boolean }) => (
+    <div data-testid="reviews">{canReview ? 'can-review' : 'read-only'}</div>
+  ),
 }));
 vi.mock('./StayDetailsBookingPanel.tsx', () => ({
   StayDetailsBookingPanel: () => <div data-testid="booking">Booking</div>,
@@ -43,6 +51,13 @@ vi.mock('./StayDetailsSkeleton.tsx', () => ({
 }));
 
 describe('StayDetailsContent', () => {
+  beforeEach(() => {
+    // The default for every test that is not about eligibility: a traveller with no
+    // finished trips. Set here rather than left undefined so a forgotten mock fails as a
+    // type error at the call site instead of silently resolving to `undefined`.
+    mockMe.getReviewableStays.mockResolvedValue({ items: [] });
+  });
+
   it('shows skeleton on first load', () => {
     // WHY: First-load skeletons are mandatory loading states (AGENTS.md).
     // The component should show a structural twin while data is being fetched.
@@ -98,5 +113,45 @@ describe('StayDetailsContent', () => {
     // Both dependent fetchers must have been called with the real stay ID, not ''
     expect(mockStays.getAvailability).toHaveBeenCalledWith('stay_real_id', {}, expect.anything());
     expect(mockReviews.getReviews).toHaveBeenCalledWith('stay_real_id', {}, expect.anything());
+  });
+
+  it('marks the section reviewable when the server lists THIS stay as one the user earned', async () => {
+    // WHY: eligibility is looked up by stay id in the server's own feed. A version that
+    // asked only "does the list have anything in it" would light the pointer on every
+    // stay in the catalogue for anyone who has ever finished a trip.
+    const stay = makeStayDetail({ id: 'stay_visited' });
+    mockStays.getStayDetail.mockResolvedValue(stay);
+    mockStays.getAvailability.mockResolvedValue({ stayId: stay.id, blocked: [] });
+    mockReviews.getReviews.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 12 });
+    mockMe.getReviewableStays.mockResolvedValue({
+      items: [
+        makeReviewableStay({ bookingId: 'bkg_elsewhere' }),
+        makeReviewableStay({
+          bookingId: 'bkg_here',
+          stay: makeStayRef(makeStay({ id: stay.id })),
+        }),
+      ],
+    });
+
+    render(<StayDetailsContent slug="test-stay" searchParams={{}} />);
+
+    expect(await screen.findByText('can-review')).toBeInTheDocument();
+  });
+
+  it('renders read-only when the reviewable feed fails', async () => {
+    // WHY: the feed decides one sentence and has no error state of its own. A 401, a 500
+    // and "you have not stayed here" must all reach the same screen — silence — because
+    // an error box about a missing enhancement is worse than the missing enhancement.
+    mockStays.getStayDetail.mockResolvedValue(makeStayDetail());
+    mockStays.getAvailability.mockResolvedValue({ stayId: 'stay_test', blocked: [] });
+    mockReviews.getReviews.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 12 });
+    mockMe.getReviewableStays.mockRejectedValue(new ApiError(401, 'unauthorized', 'No session'));
+
+    render(<StayDetailsContent slug="test-stay" searchParams={{}} />);
+
+    expect(await screen.findByText('read-only')).toBeInTheDocument();
+    // And the page itself is untouched by it.
+    expect(screen.getByTestId('booking')).toBeInTheDocument();
+    expect(screen.queryByText(/did not load/i)).not.toBeInTheDocument();
   });
 });

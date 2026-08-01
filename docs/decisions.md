@@ -1393,3 +1393,251 @@ The lesson generalizes past this bug. Gitignored state is invisible to your test
 invisible to your reading of them, and any suite whose fixtures live outside version
 control is quietly asserting that the machine is already correct. Deleting the artifact
 before the final run is now the cheapest honesty available.
+
+## C.2 — "About you" has no host, because this app has no hosts
+
+The brief for the About-you tab asks for "host avatar/name, stay link, rating, body". Three
+of those four shipped. The host did not, and the reason is worth writing down rather than
+quietly rendering a placeholder face.
+
+`guest_reviews` has `stayId`, `userId`, `rating`, `body`, `createdAt` — and no author
+column. `stays` has no `hostId` either. The `userId` on a guest review is its **subject**,
+not its author: it is the guest being reviewed, which is exactly why the route filters on
+it to build this tab. Nobody wrote these rows. In this data model the host **is** the
+stay, and the seed reflects that honestly.
+
+So "host avatar/name" is not a rendering task, it is a schema task: a nullable
+`author_id` on `guest_reviews`, a migration, a seed that invents ~24 host users and assigns
+one per stay, `GuestReviewWithStaySchema` extended with `author: PublicUserSchema`, and the
+route's join widened. That is a defensible feature — a review reads differently when a
+person's face is attached to it — but it is a data-model change wearing a UI change's
+clothes, and it would have arrived inside a commit whose subject line was "add the reviews
+page".
+
+What shipped instead does the job the avatar was there to do. The tab's ambiguity is
+genuinely dangerous — a screen of five-star reviews under a heading that says "About you"
+reads first as reviews you WROTE, which is the tab next door — and that ambiguity is
+resolved by the explainer line ("Reviews hosts left about your stays.") plus the stay each
+review is attached to. Attribution to _a place you stayed_ is the attribution the data can
+actually support. A generated avatar next to an invented name would have looked more
+complete while telling the reader something untrue.
+
+Logged as a cut, not an oversight: it belongs in "What I'd do next" as **model the host**,
+with the guest-review author as its first consumer.
+
+## C.4 — the heart gate the client cannot implement, and does not need to
+
+The brief for the favourites work asks for two things: a live count in the header, and
+"heart toggles render only when the session exists (CurrentUser context knows)". The count
+shipped. The client-side gate did not, because the parenthetical is false in this codebase
+and the check it describes could never fire.
+
+`GET /api/me` **deliberately does not 401**. With no cookie it answers with the demo
+account, and that is not an oversight — it is what lets the welcome gate say "Continue as
+Maya Santos" before anyone has continued as anybody. So `useCurrentUser().user` is
+permanently non-null, at every moment, for every visitor. A component branching on it would
+be writing `if (true)` in a shape that looks like security.
+
+The gate that does exist is stronger than the one asked for. Every heart in the app renders
+inside three components — the card on `/stays`, the details page, the favorites grid — and
+all three live under `app/(app)/`, whose layout runs `hasSession()` and redirects before a
+single byte of HTML is produced. `hasSession()` does not merely look for the cookie; it
+resolves the value against the `users` table, so a stale or invented id is not a session.
+Measured against the running server:
+
+```
+no cookie:              GET /stays -> 307     GET /favorites -> 307
+cookie=usr_ghost:       GET /stays -> 307     PUT /api/favorites -> 401
+```
+
+"Logged-out states never show a heart" is therefore already true, and true for a better
+reason: logged-out states never show the _page_. Adding a client-side check on top would be
+decorative — unreachable in production, unfalsifiable in a test except by mocking the very
+context that makes it unreachable, and actively misleading to the next reader, who would
+conclude that hearts are guarded in the client and might then trust that guard somewhere it
+actually matters.
+
+The rule this follows is the one already written down elsewhere in this file: identity is
+attached server-side, and authorization is enforced where the data is, not where it is
+drawn. The redirect is the render gate; `requireSessionUserId()` is the write gate. The
+client gets to be honest about _what it knows_ — which is why the header's `aria-label`
+says "Favorites" and not "Favorites (0)" while the list is still in flight.
+
+## F1 — a review is earned by staying, and is written where trips live
+
+**Binding. No future round reintroduces a write form on the stay details page.**
+
+`StayDetailsAddReviewForm` let anyone who could reach a stay page publish a verdict on it,
+which is a shopping page inviting an opinion from someone who has not been. The details
+page now carries a READ-ONLY list and a link to `/reviews`; writing happens there, from the
+"To review" tab, and only against a booking that has finished.
+
+Three things make it binding rather than a preference, and all three are enforced somewhere
+a form cannot talk its way past:
+
+- **The server decides eligibility, not the button.** `POST /api/stays/[slug]/reviews`
+  looks for a past booking by the session user with no review under it and answers `403`
+  when there is none. Re-adding a form on details would produce a control that fails.
+- **The feed is the permission.** `GET /api/users/me/reviewable-stays` is the only place
+  that knows what a user may write about, and it is a join of bookings to reviews. The tab
+  cannot offer a stay the domain would refuse — the list IS the eligibility rule, rendered.
+- **The spec asserts the redirect.** `specs/review.spec.ts` walks from a stay to My Reviews
+  and back, so a form re-appearing on details fails a test that reads as a user journey
+  rather than as a lint rule.
+
+The cost is honest and worth naming: a review is now two screens away from the thing it is
+about, and the details page can no longer convert an enthusiastic guest on the spot. That
+is the point. The reviews on a stay page are the only reason to trust the stay page, and
+they are worth exactly as much as the barrier in front of writing one.
+
+## Wave C — the self-critique pass, and a `truncate` that had never once fired
+
+Four rounds of screenshot → fix → re-screenshot on `/reviews`. Each pass found something
+the previous one had created, which is the argument for the loop rather than for one
+careful look.
+
+**The tab that read like an admin table.** "To review" shipped with a 56px square thumbnail,
+a name, and a button stranded at the far edge of an 848px card — a quarter-screen of nothing
+between the trip and the action on it. At 56px square a water tower and a market studio are
+two brown smudges, so the photo did none of the work it was there to do. Now 3:2 landscape
+at the crop the stay cards already use: what makes a trip recognisable here is that the
+reader has seen this exact photo before, when they booked it. The column narrowed to
+`max-w-3xl`, which two of the three tabs wanted anyway — they are prose, and 848px is past
+the measure where an eye reliably finds the next line.
+
+**A CSS bug that only one breakpoint on one tab could show.** `truncate` had been on the
+stay line from the first commit and had never fired. "To review" lays its card out with
+`items-start` so the button will not stretch, and `align-items: flex-start` sizes children
+shrink-to-fit — a box with no width is a box a child cannot overflow. The bigger thumbnail
+was what finally made the name long enough to run off the card at 375px, while desktop, where
+the link stretches, looked perfect throughout. `max-w-full` restores the constraint.
+
+**And then the fix broke the thing the code had a comment warning about.** Once truncation
+worked it elided "The Dragon Water To…" — the one piece of text on the card that says WHICH
+trip this is. Eliding is what a name does when a button is competing for its row; a stacked
+phone card has nothing competing and can afford the second line. So the ellipsis is
+`sm:`-scoped, and the caption's 104px indent is too: on a ~295px card it was pushing a
+six-word date onto two lines to buy an alignment that is a desktop luxury.
+
+The seed was the other half. "Written" opened empty on a fresh database, which made a whole
+tab and its held-for-review chip unreachable in a demo — a reviewer would have had to write
+a review AND trip the spam filter to see a state the app already supports. Maya now arrives
+with two reviews behind her, one published and one held, and four past trips so that
+populating one tab does not starve the other.
+
+## Wave F — stay-type color coding: the domain-agnostic solution
+
+**The tension:** per-type color coding requires mapping domain types (hotel/apartment/cabin/unique
+from `@calator/schemas`) to color classes, but `packages/ui` is domain-agnostic by design
+(AGENTS.md: no domain imports, data via props). The UI kit cannot import `STAY_TYPE` from schemas.
+
+**The resolution:** `packages/ui` defines a plain string-keyed map (`STAY_TYPE_COLOR`) with keys
+that happen to align with the domain enum. The app casts the domain type to the UI key type at
+the call site (`stay.type as StayTypeColorKeyType`), keeping the boundary explicit. Badge gains
+a `stayType?: StayTypeColorKeyType` prop that overrides `variant` when present. The color tokens
+live in `theme.css` as `--cal-type-*` pairs (foreground + soft background, both themes, AA-checked),
+wired to Tailwind via `@theme inline`, and exported from the package via `./constants/*`.
+
+Why not a type-only import? Type-only imports erase at runtime, so the schemas enum values would
+still be unreachable for the value map keyed by them. The string-key approach keeps the types
+aligned (via the cast) while preserving the kit's domain independence.
+
+## Wave D — `--cal-overlay`: the one token pair that does not invert
+
+**The bug:** modal backdrops and the gallery lightbox frame were painted with `bg-ink/50`
+and `bg-ink/95`. `--cal-ink` is the TEXT colour, so in classic (light theme, dark ink) a
+wash of it read as a properly darkened room by coincidence, and in neon (dark theme, pale
+lavender ink) it painted a near-white sheet over the page — measured at oklab lightness
+0.93, brighter than the photograph the lightbox was framing. The gallery controls
+inherited `ghost`'s `text-accent` and measured 3.30:1 against the frame in classic, over
+the 3:1 floor for a UI component by a margin not worth defending.
+
+**The resolution:** `--cal-overlay` + `--cal-overlay-ink`, dark-with-light-ink in BOTH
+themes, matching each theme's existing scrim gradient so a caption over an image and a
+dialog over a page are the same darkness. Consumed by `Dialog`, `Sheet`, and the gallery
+lightbox. Measured after: controls and counter at 20.16:1 (classic) and 17.19:1 (neon).
+
+**Why it is not a theme choice:** dimming the room is what a modal is FOR. Every other
+token pair inverts because a surface should follow its theme; this one must not, because
+a backdrop that brightens the page is not a stylistic variant of one that darkens it —
+it is the failure case. Skeleton tints (`bg-ink/10`) were deliberately left alone: a
+placeholder sits ON a page surface and SHOULD follow the theme.
+
+**Why `test:a11y` did not catch it:** axe does not judge a decorative backdrop's
+lightness, and every story renders its dialog open and correct in classic. The regression
+is pinned instead by class assertions in `Dialog.test.tsx` and `StayDetailsGallery.test.tsx`,
+with the measured numbers recorded in the WHY comments.
+
+## Wave D — the self-critique pass is where the round's real defects were found
+
+Three bugs, none of them in the code the round set out to change, all found by driving a
+real browser at 375×812 and 1440×900 and measuring what came back. Recorded together
+because they share one lesson.
+
+**1. A sold-out night looked exactly like a square of filler.** In the calendar, an
+unavailable date and a day belonging to the previous month both resolved to
+`text-ink-subtle` — measured byte-identical at `rgb(120,101,87)`, same classes, both
+natively disabled. On a screen whose only job is choosing dates, the grid was announcing
+"you cannot have this night" in the same voice as "this box is padding". Unavailable days
+now carry a strikethrough, gated on `:not([data-outside])` so last month's tail is not
+accused of being booked, and aimed at the `<button>` rather than the cell because CSS does
+not propagate text-decoration into atomic inline-level descendants. Deliberately NOT a
+fifth colour: colour in that grid already carries selection, range, today and de-emphasis,
+and a fifth hue is another rung on a specificity ladder the file works hard to keep short.
+
+**2. On a phone the details page opened with five photographs and no name.** The gallery
+mosaic collapsed to `grid-cols-1` below `md`, stacking 1198px of imagery and pushing the
+stay's name to y=1311 — 1.6 viewports down. Thumbnails now sit behind `hidden md:block`
+with a "View all N photos" badge on the hero; the title moves to y=346. The badge is a
+`<span>` inside the existing trigger, not a nested `<button>`, and it joins the button's
+accessible name only where it is visible, because `display: none` content is excluded from
+name computation — verified in a browser, both widths.
+
+**3. The lightbox swipe never worked with a mouse.** An `<img>` is draggable by default;
+the native drag fires `dragstart` and then never delivers `pointerup`, so the handler that
+measures the swipe distance never ran. `draggable={false}` is the entire fix.
+
+**The lesson, and why it is logged rather than just fixed:** every one of these passed
+`pnpm validate`, `test:a11y` and the e2e suite. Two of them were actively _masked_ by the
+tests — jsdom has no native drag and resolves no Tailwind breakpoints, so the swipe specs
+and the gallery specs were green about behaviour they cannot observe. axe does not judge
+whether two disabled states are distinguishable from each other, only whether each is
+legible. **A suite proves the things it can see; the browser pass is not a formality on top
+of it, it is the only instrument that reads the screen a guest actually gets.** Where the
+fix was a class or an attribute, that class or attribute is now pinned by a unit test with
+the measured numbers in the comment — and each of those new assertions was mutation-checked
+(break the source, watch the test fail, restore, watch it pass), because an assertion that
+cannot fail is documentation wearing a test's clothes.
+
+## F12 and F13 — two "unproven" findings, measured rather than assumed
+
+The brief asked for validation, not a rewrite: prove pagination is the server's, prove a
+favourite let go of stays let go of. Both turned out to be already correct — but "already
+correct" is only worth writing down with the measurement attached, because the alternative
+is a report that says "fine" and a reader who has to take it on faith.
+
+**F12 — server-side pagination.** Clicking _Next_ on `/stays` issues
+`GET /api/stays?page=2`, and the response body is `items: 12, total: 24, page: 2` whose
+first slug (`ljubljanica-canal-house`) is not page 1's (`alfama-tile-house`) — one page on
+the wire, not a client slicing a catalogue it already holds. `?page=99` answers `200` with
+an empty `items` and the true `total`, which is the honest answer to "past the end": an
+empty page is a fact, not an error. `?page=0` answers `400`, because zero is not a page.
+The handler pages in SQL (`LIMIT`/`OFFSET`) when no dates are asked for, and when dates
+ARE asked for it filters availability BEFORE counting and slicing — the comment above it
+records the bug that taught it to, where `total: 24` shipped with 16 items.
+
+**F13 — favourites across navigation.** Walked in a browser: favourite on `/stays` (badge
+6 → 7 instantly), `/favorites`, un-favourite there (card gone, badge 7 → 6), back through
+history (heart un-filled, badge 6), then a cold visit (same). It holds for a structural
+reason rather than a lucky one: `FavoritesProvider` sits above both routes and holds the
+one list the hearts, the header count and the `/favorites` grid all read, so a client-side
+back is a re-render of state that never went stale, and a cold visit remounts and refetches.
+There is no second cache to disagree with the first.
+
+Correct-by-construction is still worth a guard, because the construction is exactly what a
+future refactor moves. `apps/e2e/specs/favorites.spec.ts` walks that loop on both browser
+projects, reads the count out of the header's `aria-label` and asserts the DELTA (the seed
+decides the starting number, and re-seeding moves it). It was mutation-checked the only way
+that means anything for a reconciliation spec: `remove` was made to fire the `DELETE` and
+NOT update local state — the precise shape of a stale-cache bug — and the spec failed on
+the card that would not leave the list. Restored, green on desktop and mobile.

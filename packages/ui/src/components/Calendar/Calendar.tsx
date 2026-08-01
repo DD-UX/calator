@@ -51,7 +51,23 @@ export function Calendar({
       showOutsideDays={showOutsideDays}
       className={cn('p-3', className)}
       classNames={{
-        root: cn('bg-surface rounded-xl shadow-md'),
+        /**
+         * `w-fit mx-auto`: A CALENDAR HAS AN INTRINSIC SIZE AND SHOULD NOT BE STRETCHED.
+         *
+         * A month is seven columns of `w-9` — about 252px, whatever the container is. With
+         * the root left to fill its parent, everything inside kept its real width and sat
+         * flush left in the leftover space, and `nav` (which is `absolute inset-x-0`, so it
+         * spans whatever the root spans) threw the two chevrons out to the far edges. In the
+         * full-width sheet the phone and tablet open, that put "next month" roughly 700px
+         * away from the month it advances, with a field of empty surface between them.
+         *
+         * Sizing to content fixes both halves at once: the grid is the width of the grid,
+         * and the nav can only be as wide as the grid, so the arrows land back on the ends
+         * of the caption row where they belong. `mx-auto` then centers the whole instrument
+         * in whatever it was given — in a narrow side panel that is a no-op, and in a wide
+         * sheet it is the difference between a considered layout and an accident.
+         */
+        root: cn('bg-surface mx-auto w-fit rounded-xl shadow-md'),
         /**
          * The nav is a SIBLING of the months in v10, not a child of the caption —
          * react-day-picker's own stylesheet is what lifts it onto the header row, and
@@ -181,7 +197,35 @@ export function Calendar({
         // is needed, and the `aria-disabled:` one that used to be here matched nothing:
         // v10 marks the cell with `data-disabled="true"` and the button with the native
         // `disabled` attribute, never with `aria-disabled`.
-        disabled: cn('text-ink-subtle', 'hover:bg-transparent', 'cursor-not-allowed'),
+        //
+        // The rule below exists because muting alone was measured saying two different
+        // things in one voice: a night that is SOLD OUT and a square that merely belongs
+        // to the previous month both resolved to `text-ink-subtle` — rgb(120,101,87),
+        // identical to the pixel. On a page whose entire job is choosing dates, the one
+        // fact the grid owes you is which nights you cannot have, and it was announcing
+        // that in the same breath as "this box is padding".
+        //
+        // A line through the numeral is the distinction, and it is deliberately not a
+        // second colour: colour in this grid is already carrying selection, range, today
+        // and de-emphasis, and a fifth hue would be one more rung on a specificity ladder
+        // the comments above are at pains to keep short. It is also the convention every
+        // booking site has trained people on, which is worth more here than novelty.
+        //
+        // Gated on `:not([data-outside])` because an outside day is not making a claim
+        // about availability — July's tail is greyed for being July, and striking it
+        // through would assert that those nights are taken when the grid simply is not
+        // talking about them yet.
+        //
+        // The decoration is aimed at the BUTTON, not left on the cell, for the same
+        // reason `text-inherit` is needed above: `<button>` is an inline-block, and CSS
+        // does not propagate text decoration into atomic inline-level descendants. Set on
+        // the `<td>` it would paint a line through nothing at all.
+        disabled: cn(
+          'text-ink-subtle',
+          'not-data-outside:[&_button]:line-through',
+          'hover:bg-transparent',
+          'cursor-not-allowed',
+        ),
         hidden: 'invisible',
         ...classNames,
       }}

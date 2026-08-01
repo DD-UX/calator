@@ -71,6 +71,27 @@ export function staysQueryToSearchParams(query: Partial<StaysQueryType>): URLSea
  */
 export type TripParamsType = Partial<Record<TripParamType, string>>;
 
+/**
+ * A trip held as component state, back into the shape the URL helpers speak.
+ *
+ * The conditional assignment is not decoration: `exactOptionalPropertyTypes` is on, so
+ * `{ checkIn: undefined }` and `{}` are different types, and only the second one means
+ * "no date". Written once here so that every caller building a trip out of `string |
+ * undefined` state does not re-derive the same three lines and get one of them wrong.
+ */
+export function toTripParams(
+  checkIn: string | undefined,
+  checkOut: string | undefined,
+  guests: number,
+): TripParamsType {
+  const trip: TripParamsType = { guests: guests.toString() };
+
+  if (checkIn) trip.checkIn = checkIn;
+  if (checkOut) trip.checkOut = checkOut;
+
+  return trip;
+}
+
 export function readTripParams(params: URLSearchParams): TripParamsType {
   const trip: TripParamsType = {};
 
@@ -101,4 +122,29 @@ export function withTripParams(href: string, trip: TripParamsType): string {
   const suffix = params.toString();
 
   return suffix ? `${href}?${suffix}` : href;
+}
+
+/**
+ * The trip written back INTO a query string that already exists, rather than replacing it.
+ *
+ * `withTripParams` builds a fresh URL for a link; this edits the one already in the address
+ * bar, which is a different job: a details page can arrive carrying the search it was opened
+ * from, and dropping those parameters on the first calendar click would quietly rewrite
+ * where the visitor came from. Every non-trip key is left exactly as it was found.
+ *
+ * A cleared date is DELETED, not written as `checkIn=`. An empty parameter reads as a value
+ * that was chosen and happens to be blank, and `readTripParams` would have to know to
+ * distinguish the two — the absence is the honest encoding of "not picked".
+ */
+export function mergeTripParams(search: string, trip: TripParamsType): string {
+  const params = new URLSearchParams(search);
+
+  for (const key of TRIP_PARAMS) {
+    const value = trip[key];
+
+    if (value) params.set(key, value);
+    else params.delete(key);
+  }
+
+  return params.toString();
 }

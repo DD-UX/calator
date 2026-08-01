@@ -2,20 +2,44 @@ import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
 import type { CreateReviewResponseType, ReviewsResponseType } from '@calator/schemas/api';
-import { reviews, stays, users } from '@calator/db/schema';
+import type { ReviewIneligibilityType } from '@calator/schemas/reviewable-stay';
+import { bookings, reviews, stays, users } from '@calator/db/schema';
 import { ReviewsQuerySchema } from '@calator/schemas/api';
 import { REVIEW_STATUS } from '@calator/schemas/constants';
+import { todayIso } from '@calator/schemas/date-range';
 import { moderateReviewBody } from '@calator/schemas/moderation';
 import { CreateReviewInputSchema } from '@calator/schemas/review';
+import { checkReviewEligibility, REVIEW_INELIGIBILITY } from '@calator/schemas/reviewable-stay';
 
 import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
-import { getCurrentUserId } from '~/server/identity.helpers.ts';
-import { badRequest, notFound } from '~/server/response.helpers.ts';
+import { requireSessionUserId } from '~/server/identity.helpers.ts';
+import { readJsonBody } from '~/server/request.helpers.ts';
+import { badRequest, forbidden, notFound, unauthorized } from '~/server/response.helpers.ts';
 import { withRoute } from '~/server/route.helpers.ts';
 
 interface ReviewsParamsType {
   slug: string;
 }
+
+/**
+ * What a refusal says out loud.
+ *
+ * The verdict carries a typed reason precisely so this map can exist: "you haven't stayed
+ * here", "your trip hasn't finished" and "you already reviewed this" are three different
+ * situations, and one generic "not allowed" would leave all three callers guessing which.
+ *
+ * Each sentence names the condition that would lift it, because an error a user cannot act
+ * on is just a closed door. `Record` over the reason type, so adding a fourth reason to the
+ * rule fails to compile here rather than shipping an `undefined` message.
+ */
+const REVIEW_REFUSAL_MESSAGE: Record<ReviewIneligibilityType, string> = {
+  [REVIEW_INELIGIBILITY.never_booked]:
+    'You can only review a stay you have booked. Book this place and tell us about it afterwards.',
+  [REVIEW_INELIGIBILITY.stay_not_finished]:
+    'You can review this stay once your trip is over — come back the day after you check out.',
+  [REVIEW_INELIGIBILITY.already_reviewed]:
+    'You have already reviewed this stay. Each guest gets one review per place.',
+};
 
 /**
  * GET /api/stays/[slug]/reviews — paginated list of published reviews for a stay.
@@ -94,13 +118,29 @@ export const POST = withRoute<ReviewsParamsType>(
   async (req, context): Promise<NextResponse> => {
     const { slug } = await context.params;
 
-    const body = await req.json();
-    const validated = CreateReviewInputSchema.safeParse(body);
+    // Identity FIRST, body second — the same order `POST /api/bookings` uses, and for
+    // the same reason: answering "your rating must be an integer" to someone with no
+    // session hands out a readable map of the schema to a caller who cannot write
+    // anything anyway. 401 is also the truer answer, since the request fails on identity
+    // regardless of what the body says.
+    const authorId = await requireSessionUserId();
+
+    if (authorId === null) {
+      return unauthorized('You must be signed in to write a review.');
+    }
+
+    const body = await readJsonBody(req);
+    if (!body.ok) {
+      return badRequest('Request body must be valid JSON.');
+    }
+
+    const validated = CreateReviewInputSchema.safeParse(body.value);
     if (!validated.success) {
       return badRequest('Invalid review data.', validated.error);
     }
 
     const input = validated.data;
+
     const db = await getDbWithForeignKeys();
 
     // Find the stay
@@ -112,8 +152,34 @@ export const POST = withRoute<ReviewsParamsType>(
       return notFound('Stay not found.');
     }
 
-    // Resolve author identity server-side
-    const authorId = await getCurrentUserId();
+    /*
+     * A review is earned by staying. Enforced HERE and not only in the UI, because the UI
+     * decides what to offer and this decides what is true — and only one of those is
+     * reachable with curl.
+     *
+     * The verdict comes from the same `checkReviewEligibility` that builds the "To review"
+     * feed, so the tab can never offer a card this endpoint would refuse.
+     */
+    const myBookings = await db
+      .select({ checkOut: bookings.checkOut, status: bookings.status })
+      .from(bookings)
+      .where(and(eq(bookings.userId, authorId), eq(bookings.stayId, stay.id)));
+
+    // Any status counts, flagged included: a held review already spent this author's one
+    // review of this stay, and letting them write another would queue a duplicate that a
+    // moderator has to resolve.
+    const existingReview = await db.query.reviews.findFirst({
+      where: and(eq(reviews.stayId, stay.id), eq(reviews.authorId, authorId)),
+    });
+
+    const eligibility = checkReviewEligibility(
+      { bookings: myBookings, alreadyReviewed: existingReview !== undefined },
+      todayIso(),
+    );
+
+    if (!eligibility.eligible) {
+      return forbidden(REVIEW_REFUSAL_MESSAGE[eligibility.reason]);
+    }
 
     // Moderate the review body
     const verdict = moderateReviewBody(input.body);

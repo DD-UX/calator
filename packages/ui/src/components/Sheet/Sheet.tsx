@@ -77,6 +77,11 @@ export interface SheetContentProps extends PropsWithChildren {
  * Enter/exit via Motion (opacity + translate). Under `prefers-reduced-motion`,
  * appears and leaves instantly.
  *
+ * The backdrop is `bg-overlay/50`, matching `Dialog` — see `--cal-overlay` in
+ * `theme.css`. It is NOT `bg-ink/50`: `--cal-ink` is the text colour, so a wash of
+ * it darkens the page in classic and BRIGHTENS it in neon, which is the opposite of
+ * what a backdrop is for.
+ *
  * `forceMount` hands mount timing from Radix to `AnimatePresence`, and the
  * `open &&` gate is what `AnimatePresence` actually watches — without it the
  * subtree is permanently present, so nothing ever animates out and a closed
@@ -93,7 +98,7 @@ export function SheetContent({ className, side = 'right', children }: SheetConte
         <DialogPrimitive.Portal forceMount>
           <DialogPrimitive.Overlay asChild forceMount>
             <motion.div
-              className="bg-ink/50 fixed inset-0 z-50 backdrop-blur-sm"
+              className="bg-overlay/50 fixed inset-0 z-50 backdrop-blur-sm"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}

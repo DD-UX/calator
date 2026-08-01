@@ -58,7 +58,25 @@ export function formatDate(iso: IsoDateType, locale = 'en-IE'): string {
   });
 }
 
-/** `2026-04-12` → `Sun, 12 April 2026`. For the confirmation, where the day matters. */
+/**
+ * `2026-04-12T09:31:00.000Z` → `12 Apr 2026`. The calendar day a record was created.
+ *
+ * Reviews and bookings store a full timestamp; every screen that shows one shows the DAY.
+ * `toLocalDate` deliberately reads only `YYYY-MM-DD` — it exists to keep a date string
+ * from being shifted a day by a timezone — so a timestamp has to be narrowed before it
+ * gets there. Doing that narrowing at each callsite is how one of them forgets, and
+ * `new Date(timestamp).toLocaleDateString()` at the others is how the app ends up
+ * formatting the same kind of value two different ways on two screens.
+ *
+ * The time of day is dropped rather than displayed: "written at 09:31" answers a question
+ * nobody asked about a review, and printing a UTC clock time next to a locally-formatted
+ * date is a small lie.
+ */
+export function formatTimestamp(timestamp: string, locale = 'en-IE'): string {
+  return formatDate(timestamp.slice(0, 10), locale);
+}
+
+/** `2026-04-12` → `Sun 12 April 2026`. For the confirmation, where the day matters. */
 export function formatDateLong(iso: IsoDateType, locale = 'en-IE'): string {
   return toLocalDate(iso).toLocaleDateString(locale, {
     weekday: 'short',
@@ -66,6 +84,54 @@ export function formatDateLong(iso: IsoDateType, locale = 'en-IE'): string {
     month: 'long',
     year: 'numeric',
   });
+}
+
+/**
+ * `2026-04-12` → `{ weekday: 'Sun', date: '12 April 2026' }`, for layouts that set the
+ * weekday and the date at different sizes — the eTicket's check-in/check-out ends.
+ *
+ * This exists because the obvious alternative is to format the whole thing and split it,
+ * and that has already gone wrong here once: `formatDateLong(…).split(', ')` assumed a
+ * comma `en-IE` does not emit, so the big bold line rendered EMPTY and the date fell into
+ * the caption below it. Nothing threw, because splitting on an absent separator is
+ * perfectly legal — `[1]` is just `undefined`, and React renders `undefined` as nothing.
+ *
+ * `formatToParts` asks the formatter what each piece IS instead of guessing from
+ * punctuation, so a locale that orders or separates differently still yields a weekday in
+ * the weekday slot. The date side is rebuilt from every non-weekday part, with the
+ * literal that trailed the weekday dropped, so no locale's separator leaks in front.
+ */
+export function formatDateLongParts(
+  iso: IsoDateType,
+  locale = 'en-IE',
+): { weekday: string; date: string } {
+  const parts = new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).formatToParts(toLocalDate(iso));
+
+  const weekdayIndex = parts.findIndex((part) => part.type === 'weekday');
+
+  // No weekday in this locale's output at all: hand back the whole string as the date
+  // rather than inventing an empty line — the caller's caption simply goes unused.
+  if (weekdayIndex === -1) {
+    return { weekday: '', date: parts.map((part) => part.value).join('') };
+  }
+
+  return {
+    weekday: parts[weekdayIndex]?.value ?? '',
+    date: parts
+      .filter((part, index) => {
+        if (index === weekdayIndex) return false;
+        // The separator immediately after the weekday belongs to the weekday.
+        return !(index === weekdayIndex + 1 && part.type === 'literal');
+      })
+      .map((part) => part.value)
+      .join('')
+      .trim(),
+  };
 }
 
 /**

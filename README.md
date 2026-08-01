@@ -4,7 +4,9 @@ Boutique stays, **classic by day, neon by night**.
 
 A small but complete travel-booking flow — discover → details → reviews → checkout →
 confirmed booking — built as a Turborepo monorepo with a Next.js 16 App Router frontend
-and its own API.
+and its own API. Around that spine sit the things a returning visitor expects: saved
+stays, and a **My Reviews** hub for what you have written, what is still waiting on you,
+and what hosts have written about you.
 
 > Călător — "traveler" in Romanian, a nod to Lateral's roots.
 
@@ -28,33 +30,85 @@ suppress and the palette survives JavaScript being off.</sub>
 
 ## Quick start
 
-Local development needs **no env file and no external service**. The database is a
-single local file, created and seeded by `pnpm db:setup`. Turso appears only in the
-deploy runbook.
+Local development needs **no env file, no account and no external service**. The database
+is a single file on disk, created on first run. Nothing here touches the network.
 
 ```bash
 nvm use            # Node 24 (pinned in .nvmrc)
 corepack enable    # pnpm 11.18.0, pinned in package.json#packageManager
 pnpm install
-pnpm db:setup      # migrate + seed the local file DB
-pnpm dev           # http://localhost:3000
+pnpm showcase      # seed the DB if it has never been seeded, then run everything
 ```
 
-> It is `db:setup` rather than `setup` because `pnpm setup` is a built-in pnpm command
-> that edits your shell profile, and built-ins win over package scripts.
+That is the whole setup. `showcase` migrates, seeds **only on a first run**, and then
+starts the app on [localhost:3000](http://localhost:3000) and Storybook on
+[localhost:6006](http://localhost:6006) together.
+
+> **Why not `db:setup && dev`?** Because that pair is not safe to type twice. `db:seed` is
+> idempotent _by deletion_ — it clears the tables and writes the fixture again — so the
+> second run silently destroys the booking you made during the first, and the failure is
+> invisible: the app still works, it has just quietly forgotten you. `showcase` is the
+> command that can be typed twice; `pnpm showcase --reseed` is how you ask for the wipe on
+> purpose.
+>
+> (And it is `db:setup` rather than `setup` because `pnpm setup` is a built-in pnpm command
+> that edits your shell profile, and built-ins win over package scripts.)
 
 The app opens on a welcome gate. There is no sign-in: pressing **Continue as Maya
 Santos** sets a `calator_user` cookie and that is the whole session model. The UI says so
 in as many words — a mock dressed up as auth would be the one dishonest thing in here.
 
-**To see the interesting parts quickly:** pick any stay, choose dates on the calendar,
-book it, then try to book the same nights again — the server refuses with a 409 and the
-page says why. At checkout, card `4242 4242 4242 4242` succeeds and
-`4000 0000 0000 0002` is declined; both are labelled in the form.
+**To see the interesting parts quickly:**
+
+- **The server refusing to be lied to.** Pick any stay, choose dates, book it — then try to
+  book the same nights again. The server re-checks availability and recomputes the total
+  from its own prices, so the second attempt gets a `409` and a page that explains it.
+- **A payment that fails on purpose.** At checkout, card `4242 4242 4242 4242` succeeds and
+  `4000 0000 0000 0002` is declined; both are labelled in the form.
+- **Moderation with its thumb on the scale.** Open **My Reviews** from the account menu:
+  the seed leaves Maya with finished trips waiting to be reviewed. Write a normal one and
+  it publishes to the stay page; write one containing `crypto`, or two links, or in ALL
+  CAPITALS, and it is held — visible to you, marked as held, and absent from the stay page.
+- **Saved stays that agree with themselves.** Tap a heart on the grid, and the details page,
+  the header count and `/favorites` all follow; un-save from `/favorites` and go _back_ —
+  the heart stays off, which is not free and has a spec holding it down.
+
+### Optional: run it against Turso instead
+
+Nothing above needs this — it is here because the same code runs both ways and it costs
+two variables to prove it. `packages/db` picks its world from the environment: with
+nothing set it opens the local file, and with `CALATOR_DB_URL` set it speaks to a hosted
+libSQL database through the same driver. No code changes, no build flag.
+
+```bash
+export CALATOR_DB_URL=libsql://calator-<org>.turso.io
+export CALATOR_DB_AUTH_TOKEN=<token>
+
+pnpm db:migrate    # both scripts follow the exported URL
+pnpm db:seed       # warns first: "seeding a REMOTE database"
+pnpm dev           # the app now reads and writes that database
+```
+
+| Variable                                                  | Effect                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| _(none)_                                                  | `file:db/calator.db` at the repo root — the default           |
+| `CALATOR_DB_URL` + `CALATOR_DB_AUTH_TOKEN`                | that libSQL database instead                                  |
+| `CALATOR_TURSO_DATABASE_URL` + `CALATOR_TURSO_AUTH_TOKEN` | the names Vercel's Marketplace injects, honoured as fallbacks |
+
+Two things to know before you do it. **Presence, not truthiness** decides: `CALATOR_DB_URL=""`
+counts as set, because a deploy that reads an empty string as "unset" writes to a
+throwaway file inside a serverless container and loses every booking at the end of the
+request. And **`pnpm showcase` refuses to run** when either URL variable is present — it
+exists to lay down demo data, and `db:seed` replaces every row it touches, so it will not
+aim that at something remote. Use `pnpm dev` for the hosted case, as above.
+
+See [Deploy](#deploy) for the same variables in a Vercel project.
 
 ### Commands
 
 ```bash
+pnpm showcase                # the one command for a fresh clone: seed once, then run it all
+pnpm showcase --reseed       # throw the demo data away and lay it down again first
 pnpm dev                     # Next dev server (Turbopack) + Storybook
 pnpm build                   # production bundles
 pnpm validate                # format check + typecheck + lint + unit tests
@@ -69,9 +123,9 @@ pnpm format                  # Prettier (sorted imports + sorted Tailwind classe
 pnpm lint                    # ESLint
 pnpm typecheck               # tsc --noEmit
 
-pnpm db:setup                # migrate + seed, the one command a fresh clone needs
+pnpm db:setup                # migrate + seed (destructive on a second run — see above)
 pnpm db:generate             # drizzle-kit: diff schema → new migration
-pnpm db:migrate / db:seed    # local file DB — these read NO env files
+pnpm db:migrate / db:seed    # read NO env files; follow CALATOR_DB_URL if you export it
 pnpm db:reset                # delete the local file, migrate, seed (refuses a remote URL)
 pnpm db:studio               # inspect data
 pnpm db:migrate:remote       # Turso — reads .env.turso, and only .env.turso
@@ -164,8 +218,8 @@ bearing:
 
 ### API surface
 
-Eleven route modules under `apps/web/src/app/api`. `./scripts/smoke-api.sh` exercises all
-of them over HTTP and asserts on status codes and bodies.
+Fourteen route modules under `apps/web/src/app/api`. `./scripts/smoke-api.sh` exercises
+all of them over HTTP and asserts on status codes and bodies.
 
 | Route                            | Methods       | Purpose                                                     |
 | -------------------------------- | ------------- | ----------------------------------------------------------- |
@@ -180,6 +234,13 @@ of them over HTTP and asserts on status codes and bodies.
 | `/api/favorites/[stayId]`        | `PUT DELETE`  | Save and unsave                                             |
 | `/api/bookings`                  | `POST`        | Create — re-validates availability, recomputes the total    |
 | `/api/bookings/[code]`           | `GET`         | Look a confirmed booking up by its code                     |
+| `/api/users/me/reviews`          | `GET`         | Reviews you wrote — flagged ones included, marked as such   |
+| `/api/users/me/guest-reviews`    | `GET`         | Reviews written about you as a guest                        |
+| `/api/users/me/reviewable-stays` | `GET`         | Stays you have finished and not yet reviewed                |
+
+The three `/api/users/me/*` routes are the ones that make **My Reviews** work, and they
+are the reason identity is never a path parameter: `me` resolves from the cookie
+server-side, so there is no user id in a URL for anyone to change.
 
 ---
 
@@ -209,11 +270,11 @@ The full log, including rejected alternatives, lives in
 
 ## Testing
 
-| Tier | Tool       | Scope                                                                              |
-| ---- | ---------- | ---------------------------------------------------------------------------------- |
-| Unit | Vitest     | 88 colocated files — pricing, availability, date maths, schemas, hooks, components |
-| E2E  | Playwright | 6 specs × a desktop and a mobile project, against a production build               |
-| A11y | axe        | Every story × both themes; non-zero exit on any violation                          |
+| Tier | Tool       | Scope                                                                               |
+| ---- | ---------- | ----------------------------------------------------------------------------------- |
+| Unit | Vitest     | 113 colocated files — pricing, availability, date maths, schemas, hooks, components |
+| E2E  | Playwright | 7 specs × a desktop and a mobile project, against a production build                |
+| A11y | axe        | Every story × both themes; non-zero exit on any violation                           |
 
 Unit tests are colocated (`Foo.tsx` beside `Foo.test.tsx`) and land in the same commit as
 the code they cover. The browser suite runs against `next build` output on its own port,
@@ -221,10 +282,13 @@ with every `CALATOR_*` variable **deleted** from the environment first — delet
 than blanked, because the database client tests for presence and an empty URL fails at
 connect time with a message that explains nothing.
 
-The six specs are the ones worth having: the booking a visitor came to make, the
+The seven specs are the ones worth having: the booking a visitor came to make, the
 double-booking the server refuses, the review held for moderation next to the one that
-publishes, the theme that survives a reload and arrives already applied in the server
-HTML, the search that finds nothing and says so, and the session that opens and closes.
+publishes, the review a visitor with no session is refused by the _server_ rather than
+merely by a hidden form, the favourite that is let go of and stays let go through both the
+back button and a cold visit, the theme that survives a reload and arrives already applied
+in the server HTML, the search that finds nothing and says so, and the session that opens
+and closes.
 
 They earned their keep on the first green run, by finding two shipped defects that no unit
 test could see — because the unit tests mock the very hooks that carried them. `/stays`
@@ -314,9 +378,14 @@ which are honoured as fallbacks):
 
 Two guardrails worth knowing about. `db:reset` deletes the database file only when the URL
 starts with `file:`; against a remote it degrades to migrate + seed, so there is no
-sequence of arguments that unlinks production. And the local scripts read **no** env files
-at all — remote work is always the `:remote` variant, always explicit, so a stray export
-in a shell cannot silently point a seed at the hosted database.
+sequence of arguments that unlinks production.
+
+And the local scripts read **no env files** — only the `:remote` variants load
+`.env.turso`, so a file left in the repo cannot redirect a seed on its own. An **exported**
+variable is a different matter and deliberately still works, because that is the escape
+hatch [above](#optional-run-it-against-turso-instead); what it cannot do is happen
+quietly. `db:seed` prints `WARNING: seeding a REMOTE database: <url>` before it writes,
+and `pnpm showcase` refuses outright.
 
 ---
 
@@ -326,10 +395,11 @@ In the order I would actually do it.
 
 1. **Deploy it.** Everything above is written and untested against a real Turso instance;
    that is the one claim in this README I cannot make with a straight face yet.
-2. **Close the touch targets.** Pagination went 32px → 40px, but the icon affordances
-   (theme toggle, account menu, the heart) sit at 36–40px — past WCAG 2.2 AA's 24×24, short
-   of the 44px HIG bar. It is a density change across both themes and every story, which is
-   why it was cut rather than half-done.
+2. **Finish the touch targets.** The heart is now 44px and pagination went 32px → 40px, but
+   the remaining icon affordances stop short of the 44px HIG bar: the theme toggle is 40px
+   and the account chip is 32px tall. All of them clear WCAG 2.2 AA's 24×24, so this is
+   polish rather than a defect — but it is a density change across both themes and every
+   story, which is why the rest was left rather than half-done.
 3. **A real availability index.** `GET /api/stays` filters availability in application code
    before counting and paginating, which is correct and does not scale: it reads every
    candidate stay's blocked ranges per request. At two dozen stays it is free; the fix is a

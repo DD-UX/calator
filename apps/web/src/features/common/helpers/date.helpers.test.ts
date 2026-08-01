@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   formatDate,
   formatDateLong,
+  formatDateLongParts,
   formatDateRange,
   formatGuests,
   formatNights,
+  formatTimestamp,
   toIsoDate,
   toLocalDate,
 } from './date.helpers.ts';
@@ -50,11 +52,58 @@ describe('date.helpers', () => {
     });
   });
 
+  describe('formatTimestamp', () => {
+    it('shows the calendar day a record was created', () => {
+      expect(formatTimestamp('2026-04-12T09:31:00.000Z')).toBe('12 Apr 2026');
+    });
+
+    it('does not shift the day for a late-evening UTC timestamp', () => {
+      // The bug this pins: `new Date(iso).toLocaleDateString()` renders in the VIEWER's
+      // timezone, so a review written at 23:40 UTC reads as the next day in Warsaw and
+      // the previous one in Los Angeles. Narrowing to the date first makes the stored
+      // day the displayed day everywhere.
+      expect(formatTimestamp('2026-01-01T23:40:00.000Z')).toBe('1 Jan 2026');
+    });
+
+    it('accepts a plain date string too', () => {
+      // The feeds are typed as strings, and a seeded row could carry either shape.
+      expect(formatTimestamp('2026-04-12')).toBe('12 Apr 2026');
+    });
+  });
+
   describe('formatDateLong', () => {
     it('leads with the weekday', () => {
       // No comma after the weekday: that is ICU's `en-IE` pattern, not an oversight.
       // The assertion follows the locale rather than an English-US intuition about it.
       expect(formatDateLong('2026-04-12')).toBe('Sun 12 April 2026');
+    });
+  });
+
+  describe('formatDateLongParts', () => {
+    it('separates the weekday from the date without splitting on punctuation', () => {
+      // This helper exists because the eTicket split `formatDateLong` on ', ' — a comma
+      // the test above already recorded that `en-IE` does not emit. The split returned
+      // `undefined` for the date, React rendered nothing, and the ticket's biggest line
+      // went blank in production while every test stayed green.
+      expect(formatDateLongParts('2026-04-12')).toEqual({
+        weekday: 'Sun',
+        date: '12 April 2026',
+      });
+    });
+
+    it('leaves no separator stranded at the front of the date', () => {
+      // `en-US` DOES use a comma, so this is the locale that would leak ", " into the
+      // date if the literal following the weekday were not dropped with it.
+      expect(formatDateLongParts('2026-04-12', 'en-US')).toEqual({
+        weekday: 'Sun',
+        date: 'April 12, 2026',
+      });
+    });
+
+    it('recombines into the same string the one-line formatter produces', () => {
+      const { weekday, date } = formatDateLongParts('2026-04-12');
+
+      expect(`${weekday} ${date}`).toBe(formatDateLong('2026-04-12'));
     });
   });
 

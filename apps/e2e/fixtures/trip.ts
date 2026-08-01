@@ -71,12 +71,21 @@ export async function findFreeWindow(
  * manufacture one is to let the server create the booking it will later refuse to
  * duplicate. Doing it over HTTP (rather than by writing a row with Drizzle) means the
  * conflict is produced by exactly the code path a second visitor would take.
+ *
+ * That code path now includes the gate: every mutation requires a session, so this signs
+ * in first. It does so through `POST /api/session` rather than by planting the cookie,
+ * because the cookie is `httpOnly` and server-written by design — a fixture that forged
+ * it would be testing a door the product does not have. The request context keeps its own
+ * jar, separate from the browser's, which is what makes this a genuinely OTHER visitor.
  */
 export async function bookWindow(
   request: APIRequestContext,
   stayId: string,
   window: DateRangeType,
 ): Promise<string> {
+  const entered = await request.post('/api/session');
+  expect(entered.status()).toBe(201);
+
   const response = await request.post('/api/bookings', {
     data: {
       stayId,

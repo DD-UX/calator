@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { RATING_MAX, RATING_MIN, ReviewStatusSchema } from './constants.ts';
-import { StaySchema } from './stay.ts';
+import { StayRefSchema, StaySchema } from './stay.ts';
 import { PublicUserSchema, UserSchema } from './user.ts';
 
 /**
@@ -31,6 +31,23 @@ export const ReviewWithAuthorSchema = ReviewSchema.extend({
 });
 
 export type ReviewWithAuthorModel = z.infer<typeof ReviewWithAuthorSchema>;
+
+/**
+ * The same review seen from the other side: what the AUTHOR's own list needs.
+ *
+ * A stay's review list joins the author, because the reader knows the stay and is asking
+ * who said this. "My reviews" joins the stay, because the reader is the author and is
+ * asking what they said it about. Joining the author here would be shipping the user
+ * their own name once per row.
+ *
+ * `status` rides along and is load-bearing: a held review is invisible to everyone else,
+ * so its author is the one person who must be told it exists and is waiting.
+ */
+export const ReviewWithStaySchema = ReviewSchema.extend({
+  stay: StayRefSchema,
+});
+
+export type ReviewWithStayModel = z.infer<typeof ReviewWithStaySchema>;
 
 /**
  * The write contract. The author is NOT here — it is resolved server-side from the

@@ -1,6 +1,6 @@
 {
   "name": "@calator/ui",
-  "version": "0.4.1",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "Design system: --cal-* tokens (classic + neon), shadcn-based primitives, motion vocabulary, Storybook.",
@@ -9,6 +9,7 @@
     "./theme.css": "./src/theme.css",
     "./lib/*": "./src/lib/*.ts",
     "./hooks/*": "./src/hooks/*.ts",
+    "./constants/*": "./src/constants/*.ts",
     "./components/motion": "./src/components/motion/pressVariants.ts",
     "./components/*": "./src/components/*/*.tsx"
   },

@@ -24,6 +24,26 @@
  * document with no other work — which is also what makes the pre-paint script in the
  * layout sufficient on its own.
  */
+/**
+ * How tall the app header is, published so that anything sticking to the top of the
+ * viewport can clear it.
+ *
+ * The header is `sticky top-0 z-40`; anything else that sticks is competing with it for
+ * the same strip of screen, and z-index decides who wins. The booking panel used to stick
+ * at `top-4` and lose — the panel's own price heading, the first thing a traveller looks
+ * for, spent the whole scroll hidden under the header with nothing to suggest it was
+ * there.
+ *
+ * A number written twice is a number that drifts, so it is written ONCE here and read by
+ * both sides: the header sizes itself to it, and the panel offsets by it. `4rem + 1px` is
+ * the content box plus the bottom border — the border is a real row of pixels a sticky
+ * element has to clear, and leaving it out is how an offset ends up one pixel wrong in a
+ * way nobody can see but everybody can feel.
+ */
+:root {
+  --app-header-height: calc(4rem + 1px);
+}
+
 @layer base {
   html {
     background-color: var(--cal-surface-page);

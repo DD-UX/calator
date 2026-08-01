@@ -11,8 +11,9 @@ import { computeBookingPrice } from '@calator/schemas/money';
 import { BLOCKING_BOOKING_STATUS, toBlockedRanges } from '~/server/availability.helpers.ts';
 import { generateConfirmationCode } from '~/server/booking.helpers.ts';
 import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
-import { getCurrentUserId } from '~/server/identity.helpers.ts';
-import { badRequest, conflict, notFound } from '~/server/response.helpers.ts';
+import { requireSessionUserId } from '~/server/identity.helpers.ts';
+import { readJsonBody } from '~/server/request.helpers.ts';
+import { badRequest, conflict, notFound, unauthorized } from '~/server/response.helpers.ts';
 import { withRoute } from '~/server/route.helpers.ts';
 
 /**
@@ -30,14 +31,28 @@ import { withRoute } from '~/server/route.helpers.ts';
  * cannot both succeed.
  */
 export const POST = withRoute('POST /api/bookings', async (req): Promise<NextResponse> => {
-  const body = await req.json();
-  const validated = CreateBookingInputSchema.safeParse(body);
+  // Identity FIRST, body second. Reversing these answers "your email is malformed" to a
+  // caller with no session — a validation oracle handed to someone who is not allowed to
+  // create anything, and a shape of the booking schema readable without ever signing in.
+  // 401 is also the truer answer: the request fails on identity whatever the body says.
+  const userId = await requireSessionUserId();
+
+  if (userId === null) {
+    return unauthorized('You must be signed in to create a booking.');
+  }
+
+  const body = await readJsonBody(req);
+  if (!body.ok) {
+    return badRequest('Request body must be valid JSON.');
+  }
+
+  const validated = CreateBookingInputSchema.safeParse(body.value);
   if (!validated.success) {
     return badRequest('Invalid booking data.', validated.error);
   }
 
   const input = validated.data;
-  const userId = await getCurrentUserId();
+
   const db = await getDbWithForeignKeys();
 
   // Transaction: check availability and insert atomically

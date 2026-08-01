@@ -5,8 +5,8 @@ import type { FavoriteMutationResponseType } from '@calator/schemas/api';
 import { favorites, stays } from '@calator/db/schema';
 
 import { getDbWithForeignKeys } from '~/server/db.helpers.ts';
-import { getCurrentUserId } from '~/server/identity.helpers.ts';
-import { notFound } from '~/server/response.helpers.ts';
+import { requireSessionUserId } from '~/server/identity.helpers.ts';
+import { notFound, unauthorized } from '~/server/response.helpers.ts';
 import { withRoute } from '~/server/route.helpers.ts';
 
 interface FavoriteParamsType {
@@ -23,7 +23,12 @@ export const PUT = withRoute<FavoriteParamsType>(
   'PUT /api/favorites/[stayId]',
   async (_req, context): Promise<NextResponse> => {
     const { stayId } = await context.params;
-    const userId = await getCurrentUserId();
+    const userId = await requireSessionUserId();
+
+    if (userId === null) {
+      return unauthorized('You must be signed in to favorite a stay.');
+    }
+
     const db = await getDbWithForeignKeys();
 
     // Verify the stay exists
@@ -67,7 +72,12 @@ export const DELETE = withRoute<FavoriteParamsType>(
   'DELETE /api/favorites/[stayId]',
   async (_req, context): Promise<NextResponse> => {
     const { stayId } = await context.params;
-    const userId = await getCurrentUserId();
+    const userId = await requireSessionUserId();
+
+    if (userId === null) {
+      return unauthorized('You must be signed in to unfavorite a stay.');
+    }
+
     const db = await getDbWithForeignKeys();
 
     // Delete the favorite if it exists (idempotent)

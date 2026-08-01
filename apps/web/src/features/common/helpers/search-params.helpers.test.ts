@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  mergeTripParams,
   parseStaysQuery,
   readTripParams,
   staysQueryToSearchParams,
+  toTripParams,
   withTripParams,
 } from './search-params.helpers.ts';
 
@@ -105,6 +107,56 @@ describe('search-params.helpers', () => {
       const fromDetails = readTripParams(new URLSearchParams(detailsUrl.split('?')[1] ?? ''));
 
       expect(fromDetails).toEqual(fromSearch);
+    });
+  });
+
+  describe('toTripParams', () => {
+    it('omits a date that has not been picked instead of writing it as undefined', () => {
+      // WHY: `exactOptionalPropertyTypes` makes `{ checkIn: undefined }` a different type
+      // from `{}`, and `withTripParams` reads truthiness — an explicit undefined would
+      // serialize to nothing anyway, so the two shapes must not both exist in the wild.
+      expect(toTripParams(undefined, undefined, 2)).toEqual({ guests: '2' });
+    });
+
+    it('carries a half-picked range, because a start with no end is a real state', () => {
+      expect(toTripParams('2026-04-12', undefined, 1)).toEqual({
+        checkIn: '2026-04-12',
+        guests: '1',
+      });
+    });
+  });
+
+  describe('mergeTripParams', () => {
+    it('keeps the search the details page was opened from', () => {
+      // WHY: a details URL can arrive carrying the search that produced it. Rebuilding the
+      // query from the trip alone would erase where the visitor came from on the first
+      // calendar click.
+      const query = mergeTripParams('city=Lisbon&sort=price_asc', {
+        checkIn: '2026-04-12',
+        checkOut: '2026-04-16',
+        guests: '2',
+      });
+
+      expect(new URLSearchParams(query).get('city')).toBe('Lisbon');
+      expect(new URLSearchParams(query).get('sort')).toBe('price_asc');
+      expect(new URLSearchParams(query).get('checkIn')).toBe('2026-04-12');
+    });
+
+    it('deletes a cleared date rather than leaving an empty parameter behind', () => {
+      // WHY: `?checkIn=` reads as a date that was chosen and happens to be blank. Absence
+      // is the honest encoding of "not picked", and it is what `readTripParams` expects.
+      const query = mergeTripParams('checkIn=2026-04-12&checkOut=2026-04-16&guests=2', {
+        guests: '2',
+      });
+
+      expect(query).toBe('guests=2');
+    });
+
+    it('round-trips through the reader it has to agree with', () => {
+      const trip = toTripParams('2026-04-12', '2026-04-16', 3);
+      const query = mergeTripParams('', trip);
+
+      expect(readTripParams(new URLSearchParams(query))).toEqual(trip);
     });
   });
 });

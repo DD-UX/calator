@@ -143,10 +143,39 @@ export function StaysContent() {
        */}
       <FlexItem direction="col" gap="md">
         <h2 className="text-ink text-2xl font-semibold">Search Stays</h2>
-        <StaysSearchInput value={query.q ?? ''} onSearch={handleSearch} />
+
+        {/*
+         * Search + sort toolbar: on md:+ they share a row, with search filling available
+         * width and sort right-aligned. Below that they STACK — a stretched column, not a
+         * wrapped row. `Select` puts our className on its trigger, not on the label+trigger
+         * wrapper, so a `w-full` there widens the button while the wrapper still shrinks to
+         * fit and never forces a wrap; the row stayed a row and the search input, being the
+         * only `flex-1`, paid for it by truncating its own placeholder. A column has no
+         * width to negotiate.
+         */}
+        <FlexItem direction="col" gap="md" className="md:flex-row md:items-center">
+          <StaysSearchInput
+            value={query.q ?? ''}
+            onSearch={handleSearch}
+            className="min-w-0 md:flex-1"
+          />
+          <StaysSortSelect
+            value={query.sort}
+            onValueChange={handleSortChange}
+            className="w-full md:w-64"
+          />
+        </FlexItem>
       </FlexItem>
 
-      <FlexItem gap="lg" align="start">
+      {/*
+       * A COLUMN FIRST, A ROW ONLY WHEN THERE IS A RAIL TO PUT IN IT. The filter panel is
+       * `hidden lg:block` — below `lg` it is a Sheet behind a button, and the rail is gone.
+       * A row here would still reserve a column for it, so the button sat alone in an empty
+       * gutter and pushed every card into a narrow strip on the right. Stacking below `lg`
+       * lets the button be a button and gives the grid the whole width it already asks for
+       * with `grid-cols-1`.
+       */}
+      <FlexItem direction="col" gap="lg" align="start" className="w-full lg:flex-row">
         <StaysFilterSheet
           filters={{
             type: query.type,
@@ -159,30 +188,25 @@ export function StaysContent() {
           onClear={handleFilterClear}
         />
 
-        <FlexItem direction="col" gap="md" grow>
+        {/*
+         * `w-full` because the parent aligns to `start`: in a column that means "shrink to
+         * your content", which would hand the grid a width its cards then have to fit. In
+         * the `lg` row, `grow`'s `flex-1` basis wins over the width, so it costs nothing.
+         */}
+        <FlexItem direction="col" gap="md" grow className="w-full">
           <FlexItem align="center" className="flex-wrap gap-4">
             {resource.isFirstLoad && <p className="text-ink-muted text-sm">Loading stays…</p>}
             {isReady && (
-              <p className="text-ink-muted text-sm">
+              <p className="text-ink-muted text-xs tracking-wide uppercase">
                 {total} {total === 1 ? 'stay' : 'stays'} found
               </p>
             )}
-
-            {/*
-             * `ml-auto` on the select rather than `justify-between` on the row: the count
-             * is absent while loading and on error, and an empty element rendered purely
-             * to hold the other side of a `between` is markup that exists to be nothing.
-             */}
-            <StaysSortSelect
-              value={query.sort}
-              onValueChange={handleSortChange}
-              className="w-full sm:ml-auto sm:w-64"
-            />
           </FlexItem>
 
           {resource.isFirstLoad && <StaysGridSkeleton />}
 
-          {resource.error && <StateError error={resource.error} onRetry={refresh} />}
+          {/* `level={3}`: this page already opened with `<h2>Search Stays</h2>`. */}
+          {resource.error && <StateError error={resource.error} onRetry={refresh} level={3} />}
 
           {/*
            * REFRESHING: the previous grid stays on screen, dimmed, with an inline pending
@@ -202,6 +226,7 @@ export function StaysContent() {
                   Clear all filters
                 </Button>
               }
+              level={3}
             />
           )}
 

@@ -50,23 +50,18 @@ export function FavoriteButton({ stay, className }: FavoriteButtonProps) {
       type="button"
       onClick={handleClick}
       aria-pressed={active}
-      // The name says WHICH stay, because a favorites grid is twenty of these and
-      // "Save" twenty times tells a screen-reader user nothing about which one is which.
       aria-label={
         active ? `Remove ${stay.name} from favourites` : `Save ${stay.name} to favourites`
       }
       className={cn(
-        'bg-surface/80 grid size-9 place-items-center rounded-full backdrop-blur-sm',
+        'bg-surface/90 grid size-11 place-items-center rounded-full shadow-sm backdrop-blur-sm',
         'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
         className,
       )}
       {...pressPreset}
     >
       <Heart
-        className={cn(
-          'size-5 transition-colors',
-          active ? 'fill-heart text-heart' : 'text-ink-muted',
-        )}
+        className={cn('size-5 transition-colors', active ? 'fill-heart text-heart' : 'text-ink')}
         strokeWidth={1.75}
       />
     </motion.button>

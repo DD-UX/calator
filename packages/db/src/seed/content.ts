@@ -479,6 +479,33 @@ export const FLAGGED_REVIEW_BODIES = [
 ] as const;
 
 /* -------------------------------------------------------------------------- */
+/* Guest review prose (host voice about guests)                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Host-voice reviews about guests. Weighted positive (hosts are polite), enough
+ * variety that repeats are not obvious. These are read-only in the UI — seeded to
+ * give the "About you" tab substance.
+ */
+export const GUEST_REVIEW_BODIES = [
+  'Left the cabin spotless and followed the checkout instructions to the letter. Would happily host again.',
+  'Great communication throughout. Checked in exactly when they said they would.',
+  'Respectful guests who treated the space like their own. No issues whatsoever.',
+  'Lovely people, and the place was cleaner when they left than when they arrived.',
+  'Perfect guests — quiet, considerate, and left everything in excellent condition.',
+  'Very easy to work with. Appreciated the heads-up about the late arrival.',
+  'Took great care of the apartment. House rules were followed without needing to ask.',
+  'Friendly and low-maintenance. Left the keys exactly where we agreed.',
+  'Communicated well and respected the quiet hours. Would recommend to other hosts.',
+  'Left a small thank-you note and a bottle of wine. Absolutely welcome back anytime.',
+  'No complaints at all. The flat was exactly as we left it, maybe tidier.',
+  'Very considerate with the bins and recycling. Appreciated the effort.',
+  'Checked out on time and left the terrace furniture covered as requested. Thoughtful guests.',
+  'Reported a faulty lightbulb on day one. Quick message, easy fix, appreciated the heads-up.',
+  'Quiet stay, zero issues. Lockbox code was reset as promised.',
+] as const;
+
+/* -------------------------------------------------------------------------- */
 /* Summaries                                                                   */
 /* -------------------------------------------------------------------------- */
 

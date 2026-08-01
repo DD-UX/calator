@@ -16,6 +16,7 @@ import type {
   blockedDates,
   bookings,
   favorites,
+  guestReviews,
   reviews,
   stays,
   staySummaries,
@@ -27,6 +28,7 @@ import {
   CITIES,
   DEMO_USER,
   FLAGGED_REVIEW_BODIES,
+  GUEST_REVIEW_BODIES,
   HIGHLIGHT_POOL,
   imagesForStay,
   REVIEW_AUTHORS,
@@ -92,6 +94,7 @@ export interface SeedDataType {
   stays: (typeof stays.$inferInsert)[];
   blockedDates: (typeof blockedDates.$inferInsert)[];
   reviews: (typeof reviews.$inferInsert)[];
+  guestReviews: (typeof guestReviews.$inferInsert)[];
   favorites: (typeof favorites.$inferInsert)[];
   bookings: (typeof bookings.$inferInsert)[];
   staySummaries: (typeof staySummaries.$inferInsert)[];
@@ -256,6 +259,22 @@ function buildSummary(
 /* Bookings                                                                    */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * The shape of the demo user's travel history.
+ *
+ * Named rather than inlined because two separate passes used to test `index >= 2` — the
+ * booking pass and the guest-review pass — and nothing said they were the same 2. Moving
+ * the boundary meant finding both, and missing one would have handed a host's verdict to
+ * a trip that has not happened yet.
+ *
+ * The past count is driven by what the reviews screen has to show, not by realism:
+ * `REVIEWS_ALREADY_WRITTEN` of these trips are spoken for, and the remainder are what
+ * "To review" offers. Two left over is enough to prove the list is a list.
+ */
+const PAST_TRIPS = 4;
+const UPCOMING_TRIPS = 2;
+const REVIEWS_ALREADY_WRITTEN = 2;
+
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 /**
@@ -287,6 +306,7 @@ export function buildSeedData(today: IsoDateType = seedToday()): SeedDataType {
     stays: [],
     blockedDates: [],
     reviews: [],
+    guestReviews: [],
     favorites: [],
     bookings: [],
     staySummaries: [],
@@ -372,12 +392,18 @@ export function buildSeedData(today: IsoDateType = seedToday()): SeedDataType {
 
   const codes = new Set<string>();
 
-  // Two trips already taken and two still to come, so "my bookings" has both a past
-  // and a future section on first load rather than one empty one.
-  const bookedStays = rng.sample(data.stays, 4);
+  // Trips already taken and trips still to come, so "my bookings" has both a past and a
+  // future section on first load rather than one empty one.
+  //
+  // FOUR PAST TRIPS, NOT TWO, because the past ones now have two jobs. Two of them are
+  // already reviewed and two are still owed one, which is what lets "My reviews" open
+  // with every tab holding something. At two, giving Maya anything to show under
+  // "Written" necessarily emptied "To review" — the tabs were competing for the same
+  // trips.
+  const bookedStays = rng.sample(data.stays, PAST_TRIPS + UPCOMING_TRIPS);
 
   bookedStays.forEach((stay, index) => {
-    const upcoming = index >= 2;
+    const upcoming = index >= PAST_TRIPS;
     const nights = rng.int(2, 6);
     const blocked = blockedByStay.get(stay.id) ?? [];
 
@@ -430,6 +456,108 @@ export function buildSeedData(today: IsoDateType = seedToday()): SeedDataType {
         endDate: checkOut,
       });
     }
+  });
+
+  /* --- what the demo user has already said ------------------------------- */
+
+  // Maya has written about her two oldest finished trips; the rest are still owed one.
+  // Without this the "Written" tab opened empty on a fresh seed, which made a whole tab
+  // and its held chip unreachable in a demo — the reviewer would have had to write a
+  // review AND trip the spam filter to see a state the app already supports.
+  //
+  // One of the two is flagged on purpose. A flagged review is hidden from the stay's
+  // public list, so its author is the only person who can be shown it exists — that is
+  // the entire reason the tab has a chip, and an unreachable state is an unproven one.
+  const reviewedByMaya = data.bookings.slice(0, REVIEWS_ALREADY_WRITTEN);
+
+  reviewedByMaya.forEach((booking, index) => {
+    // The last one is the held one, so the tab shows a published row above a held row
+    // rather than opening on the exception.
+    const held = index === REVIEWS_ALREADY_WRITTEN - 1;
+    // `1` literal to match `buildReviewsForStay`'s flagged row rather than importing a
+    // constant this module otherwise never needs: every flagged review in the seed is a
+    // one-star rant, and the two should stay recognisably the same kind of row.
+    const rating = held ? 1 : pickRating(rng);
+
+    data.reviews.push({
+      id: `rev_maya_${index + 1}`,
+      stayId: booking.stayId,
+      authorId: DEMO_USER.id,
+      rating,
+      // The held one reads as spam because that is what the demo moderator catches, and
+      // the dialog promises exactly that: "reviews that read as spam are held".
+      body: held ? rng.pick(FLAGGED_REVIEW_BODIES) : composeBody(rng, bandFor(rating)),
+      status: held ? REVIEW_STATUS.flagged : REVIEW_STATUS.published,
+      // Days after coming home, not months. The trip is what prompted the writing.
+      createdAt: atMidnight(addDays(booking.checkOut, rng.int(2, 12))),
+    });
+  });
+
+  // Maya's reviews arrive AFTER the stay loop computed each stay's rating from the
+  // reviews it knew about, so the stays she just reviewed now carry a count that
+  // disagrees with the rows counting toward it — "4.6 · 9 reviews" printed over a list
+  // of ten. Recompute those stays, and their summary prose with them: the frames quote
+  // `{rating}` and `{count}`, so a stale summary is a second place the number is wrong.
+  for (const stayId of new Set(reviewedByMaya.map((booking) => booking.stayId))) {
+    const stay = data.stays.find((row) => row.id === stayId);
+    const fixture = STAYS.find((row) => `stay_${row.slug}` === stayId);
+    if (stay === undefined || fixture === undefined) continue;
+
+    const { avgRating, reviewCount } = summarizeReviews(
+      data.reviews.filter((review) => review.stayId === stayId),
+    );
+
+    // A flagged review counts toward nothing, so the stay it landed on needs no repair.
+    // Skipping it also keeps the RNG untouched, which keeps its summary prose stable.
+    if (stay.avgRating === avgRating && stay.reviewCount === reviewCount) continue;
+
+    stay.avgRating = avgRating;
+    stay.reviewCount = reviewCount;
+
+    const summaryIndex = data.staySummaries.findIndex((row) => row.stayId === stayId);
+    if (summaryIndex >= 0) {
+      data.staySummaries[summaryIndex] = buildSummary(rng, fixture, avgRating, reviewCount);
+    }
+  }
+
+  /* --- guest reviews ----------------------------------------------------- */
+
+  // One guest review per Maya's past booking (authored "by" that stay), plus a few for
+  // other users so the table isn't single-purpose. Ratings weighted high (hosts are polite),
+  // integers only.
+  data.bookings.forEach((booking, index) => {
+    const upcoming = index >= PAST_TRIPS;
+    if (upcoming) return; // Only review completed stays
+
+    const rating = pickRating(rng); // Reuse the weighted rating picker
+
+    data.guestReviews.push({
+      id: `grev_${booking.id}`,
+      stayId: booking.stayId,
+      userId: booking.userId,
+      rating,
+      body: rng.pick(GUEST_REVIEW_BODIES),
+      createdAt: atMidnight(addDays(booking.checkOut, rng.int(1, 7))),
+    });
+  });
+
+  // A handful for other users so the data looks real
+  const otherGuests = rng.sample(REVIEW_AUTHORS, 3);
+  const otherStays = rng.sample(data.stays, 3);
+  otherGuests.forEach((guest, index) => {
+    const stay = otherStays[index];
+    if (!stay) return;
+
+    const rating = pickRating(rng);
+
+    data.guestReviews.push({
+      id: `grev_other_${index + 1}`,
+      stayId: stay.id,
+      userId: guest.id,
+      rating,
+      body: rng.pick(GUEST_REVIEW_BODIES),
+      createdAt: atMidnight(addDays(today, -rng.int(30, 365))),
+    });
   });
 
   return data;

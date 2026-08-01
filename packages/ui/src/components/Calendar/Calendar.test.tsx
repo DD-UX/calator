@@ -214,6 +214,53 @@ describe('Calendar', () => {
     expect(document.querySelectorAll('.probe-middle')).toHaveLength(4);
   });
 
+  /**
+   * A sold-out night and a square that merely belongs to last month were measured
+   * rendering identically — both `text-ink-subtle`, rgb(120,101,87) to the pixel. On the
+   * one screen whose whole job is choosing dates, the grid was saying "you cannot have
+   * this" in the same voice as "this box is padding".
+   *
+   * jsdom resolves no cascade, so this cannot read the line back off the glyph — the
+   * pixel proof is the browser pass. What it CAN pin is the two facts the fix rests on,
+   * both of which would break silently:
+   *
+   * 1. The rule is CONDITIONAL. An unconditional `line-through` on this slot would strike
+   *    December's tail as well, asserting those nights are taken when the grid is not
+   *    talking about them yet.
+   * 2. react-day-picker still marks the distinction at all. `:not([data-outside])` is only
+   *    a distinction while an in-month blocked cell lacks that attribute and an outside one
+   *    carries it; the day the library stops marking it, the negation matches everything
+   *    and every greyed day gets struck. That is a routing fact, and it is the kind this
+   *    component has already shipped wrong twice.
+   */
+  it("strikes a sold-out night without striking last month's tail", () => {
+    render(
+      <Calendar
+        mode="single"
+        defaultMonth={JANUARY_2025}
+        disabled={[BLOCKED_DAY, { before: new Date(2025, 0, 1) }]}
+      />,
+    );
+
+    const soldOut = document.querySelector('td[data-disabled="true"]:not([data-outside])');
+    const lastMonth = document.querySelector('td[data-outside][data-disabled="true"]');
+
+    // Both exist, which is the routing half: the library is still drawing the line the
+    // CSS negation depends on.
+    expect(soldOut?.textContent?.trim()).toBe('15');
+    expect(lastMonth?.textContent?.trim()).toBe('29');
+
+    // And the rule is written to respect it. Aimed at the `<button>` deliberately —
+    // `<button>` is an inline-block, and CSS does not propagate text decoration into
+    // atomic inline-level descendants, so a naked `line-through` on the cell would draw
+    // a line through nothing at all.
+    expect(soldOut).toHaveClass('not-data-outside:[&_button]:line-through');
+    // Split on whitespace rather than matching the string: the conditional class CONTAINS
+    // the substring `line-through`, so a regex here would fail against the correct code
+    // and pass against nothing.
+    expect(soldOut?.className.split(/\s+/)).not.toContain('line-through');
+  });
+
   it('merges a caller className onto the root without dropping its own', () => {
     const { container } = render(
       <Calendar mode="single" defaultMonth={JANUARY_2025} className="custom-class" />,

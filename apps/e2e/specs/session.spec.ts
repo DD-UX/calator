@@ -49,18 +49,29 @@ test.describe('the welcome gate', () => {
     await visit(page, '/');
     await expect(page).toHaveURL(/\/stays$/);
 
-    // The account surface is a sheet, not a menu — and the leave control is asserted
-    // inside it, because Radix leaves the rest of the document in the DOM behind it.
-    await page.getByRole('button', { name: 'Account menu for Maya Santos' }).click();
+    // The account surface is a MENU — and its rows are asserted inside it, because Radix
+    // leaves the rest of the document in the DOM behind it.
+    const trigger = page.getByRole('button', { name: 'Account menu for Maya Santos' });
+    await trigger.click();
 
-    const account = page.getByRole('dialog');
+    const account = page.getByRole('menu');
     await expect(account.getByText(/demo account/i)).toBeVisible();
-    await account.getByRole('button', { name: /leave the demo/i }).click();
+    await expect(account.getByRole('menuitem', { name: 'My Reviews' })).toHaveAttribute(
+      'href',
+      '/reviews',
+    );
+    await account.getByRole('menuitem', { name: /log out/i }).click();
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('button', { name: /continue as maya santos/i })).toBeVisible();
 
     // Leaving actually leaves — the cookie is gone, not merely ignored by the UI.
     expect((await context.cookies()).find((c) => c.name === 'calator_user')).toBeUndefined();
+
+    // AND THE DOOR STILL OPENS. A gate whose redirect keys off a cookie the client only
+    // *thinks* it cleared sends you straight back to `/stays` on this second click, or
+    // bounces between the two forever. One round trip proves the loop does not exist.
+    await page.getByRole('button', { name: /continue as maya santos/i }).click();
+    await expect(page).toHaveURL(/\/stays$/);
+    await expect(page.getByRole('button', { name: 'Account menu for Maya Santos' })).toBeVisible();
   });
 });

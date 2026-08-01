@@ -74,6 +74,24 @@
    */
   --cal-heart: #b23a48;
 
+  /**
+   * STAY TYPE COLORS — decorative classification only, never interactive.
+   * Each stay type gets a color pair (foreground/background) for badge rendering.
+   * Used only for type badges, never on buttons — the color grammar stands.
+   */
+  --cal-type-hotel: #0f6b62;
+  --cal-type-hotel-soft: #e2efe9;
+  /* Darker than the eye first wants it: gold is the one hue in this set whose
+     "natural" mid tone lands at 3.0:1 on its own soft ground, well under AA. Same
+     hue and saturation, lightness pulled to 30% — 5.3:1, in the middle of the band
+     the other three types already sit in (4.98–5.83). */
+  --cal-type-apartment: #785721;
+  --cal-type-apartment-soft: #f3e5c9;
+  --cal-type-cabin: #4f6b3a;
+  --cal-type-cabin-soft: #e6ecdd;
+  --cal-type-unique: #6b4a7a;
+  --cal-type-unique-soft: #ece3f0;
+
   /* Borders */
   --cal-border: #ded0bb;
   --cal-border-subtle: #ece2d4;
@@ -107,6 +125,24 @@
 
   /* Scrim gradient — image-bottom overlay for text legibility */
   --cal-scrim: linear-gradient(180deg, transparent 55%, rgb(46 35 24 / 0.55) 100%);
+
+  /*
+   * Overlay — the darkness a modal puts between you and the page, and the ink that
+   * survives on top of it.
+   *
+   * THIS PAIR DOES NOT INVERT BETWEEN THEMES, which is the whole reason it exists.
+   * Dialogs used to reach for `bg-ink/50` and the gallery lightbox for `bg-ink/95`;
+   * `--cal-ink` is the TEXT colour, so in classic that read as a dark scrim by luck and
+   * in neon it painted a near-white sheet over a night-mode page — measured at oklab
+   * lightness 0.93, the brightest thing on screen and brighter than the photograph it
+   * was framing. Dimming the room is what a modal is FOR; it is not a theme preference,
+   * so both themes get a dark overlay and a light ink on it.
+   *
+   * The values match each theme's scrim gradient, so a caption over an image and a
+   * dialog over a page are the same darkness.
+   */
+  --cal-overlay: #2e2318;
+  --cal-overlay-ink: #fdfaf5;
 
   /* Display font — assigned by the app; the package declares the variable */
   --cal-font-display: 'Fraunces', Georgia, serif;
@@ -161,6 +197,19 @@
    */
   --cal-heart: #ff0080;
 
+  /**
+   * STAY TYPE COLORS — decorative classification only, never interactive.
+   * Neon uses cyan / gold / electric green / bright purple with 12% alpha softs.
+   */
+  --cal-type-hotel: #00ffff;
+  --cal-type-hotel-soft: rgb(0 255 255 / 0.12);
+  --cal-type-apartment: #f5c84c;
+  --cal-type-apartment-soft: rgb(245 200 76 / 0.12);
+  --cal-type-cabin: #00ff88;
+  --cal-type-cabin-soft: rgb(0 255 136 / 0.12);
+  --cal-type-unique: #b967ff;
+  --cal-type-unique-soft: rgb(185 103 255 / 0.12);
+
   /* Borders */
   --cal-border: #2a2d4a;
   --cal-border-subtle: #1f2238;
@@ -188,6 +237,11 @@
 
   /* Scrim gradient — same shape, near-black */
   --cal-scrim: linear-gradient(180deg, transparent 55%, rgb(8 9 26 / 0.75) 100%);
+
+  /* Overlay — near-black, same as the scrim. See the classic block for why it does
+   * not invert: this is the one pair that stays dark-on-light in BOTH themes. */
+  --cal-overlay: #08091a;
+  --cal-overlay-ink: #e8e6ff;
 
   /* Display font — assigned by the app */
   --cal-font-display: 'Fraunces', Georgia, serif;
@@ -224,6 +278,10 @@
   --color-ink-subtle: var(--cal-ink-subtle);
   --color-ink-inverted: var(--cal-ink-inverted);
 
+  /* The one pair that does not invert — see `--cal-overlay` for why. */
+  --color-overlay: var(--cal-overlay);
+  --color-overlay-ink: var(--cal-overlay-ink);
+
   --color-accent: var(--cal-accent);
   --color-accent-hover: var(--cal-accent-hover);
   --color-accent-contrast: var(--cal-accent-contrast);
@@ -235,6 +293,15 @@
   --color-gold-soft: var(--cal-gold-soft);
 
   --color-heart: var(--cal-heart);
+
+  --color-type-hotel: var(--cal-type-hotel);
+  --color-type-hotel-soft: var(--cal-type-hotel-soft);
+  --color-type-apartment: var(--cal-type-apartment);
+  --color-type-apartment-soft: var(--cal-type-apartment-soft);
+  --color-type-cabin: var(--cal-type-cabin);
+  --color-type-cabin-soft: var(--cal-type-cabin-soft);
+  --color-type-unique: var(--cal-type-unique);
+  --color-type-unique-soft: var(--cal-type-unique-soft);
 
   --color-border: var(--cal-border);
   --color-border-subtle: var(--cal-border-subtle);

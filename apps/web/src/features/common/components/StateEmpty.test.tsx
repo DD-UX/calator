@@ -12,12 +12,26 @@ describe('StateEmpty', () => {
     expect(screen.getByRole('status')).toBeInTheDocument();
   });
 
-  it('titles itself at h2, leaving h1 to the brand', () => {
+  it('titles itself at h2 by default, leaving h1 to the brand', () => {
     render(<StateEmpty title="Nothing saved yet" />);
 
+    // The SHALLOW level is the default on purpose: a forgotten `level` can then only
+    // repeat a heading level, never skip one. See `heading-level.constants.ts`.
     expect(
       screen.getByRole('heading', { level: 2, name: 'Nothing saved yet' }),
     ).toBeInTheDocument();
+  });
+
+  it('drops to the level the screen puts it at', () => {
+    // The same block is the whole page on a 404 and a subsection inside a stay's reviews.
+    // A hardcoded tag is right in one place and a broken outline in the other.
+    const { rerender } = render(<StateEmpty title="Nothing here" level={3} />);
+
+    expect(screen.getByRole('heading', { level: 3, name: 'Nothing here' })).toBeInTheDocument();
+
+    rerender(<StateEmpty title="Nothing here" level={4} />);
+
+    expect(screen.getByRole('heading', { level: 4, name: 'Nothing here' })).toBeInTheDocument();
   });
 
   it('renders the way out when one is given', () => {

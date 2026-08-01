@@ -94,11 +94,39 @@ export function isApiError(error: unknown): error is ApiError {
 }
 
 /**
+ * 401 and 403 arrive at the same `catch` and mean opposite things, so they get their own
+ * guards rather than leaving every call site to remember which number is which.
+ *
+ * "You are not signed in" is fixable by signing in, and the UI's answer is the welcome
+ * gate. "You are signed in and still may not do this" is not fixable by signing in, and
+ * offering the gate there would send someone in a circle. The server already says which,
+ * in `code`; these two make the distinction hard to ignore.
+ *
+ * `code` is read rather than `status`, because it survives both routes into an ApiError:
+ * a well-formed error body carries the server's own code, and a mangled one gets a code
+ * synthesized from the status.
+ */
+export function isUnauthorized(error: unknown): error is ApiError {
+  return isApiError(error) && error.code === API_ERROR_CODE.unauthorized;
+}
+
+/**
+ * A refusal that signing in will not lift — no qualifying stay, or a review already
+ * written. The message is written for a human and is meant to be shown: it names the
+ * condition that would lift the refusal, which a generic "not allowed" cannot.
+ */
+export function isForbidden(error: unknown): error is ApiError {
+  return isApiError(error) && error.code === API_ERROR_CODE.forbidden;
+}
+
+/**
  * Maps HTTP status codes to API error codes. Called when the server responds with a
  * non-OK status but the body is not parseable as an ApiErrorSchema — we still need a
  * code for the caller to branch on.
  */
 function statusToCode(status: number): ApiErrorCodeType {
+  if (status === 401) return API_ERROR_CODE.unauthorized;
+  if (status === 403) return API_ERROR_CODE.forbidden;
   if (status === 404) return API_ERROR_CODE.not_found;
   if (status === 409) return API_ERROR_CODE.conflict;
   if (status === 400 || status === 422) return API_ERROR_CODE.unprocessable;

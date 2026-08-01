@@ -4,7 +4,9 @@ import { BookingSchema, BookingWithStaySchema } from './booking.ts';
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX, StaySortSchema, StayTypeSchema } from './constants.ts';
 import { DateRangeSchema, IsoDateSchema } from './date-range.ts';
 import { FavoriteWithStaySchema } from './favorite.ts';
-import { ReviewWithAuthorSchema } from './review.ts';
+import { GuestReviewWithStaySchema } from './guest-review.ts';
+import { ReviewWithAuthorSchema, ReviewWithStaySchema } from './review.ts';
+import { ReviewableStaySchema } from './reviewable-stay.ts';
 import { StayDetailSchema, StaySchema } from './stay.ts';
 import { UserSchema } from './user.ts';
 
@@ -21,6 +23,8 @@ import { UserSchema } from './user.ts';
 
 export const API_ERROR_CODE = {
   bad_request: 'bad_request',
+  unauthorized: 'unauthorized',
+  forbidden: 'forbidden',
   not_found: 'not_found',
   conflict: 'conflict',
   unprocessable: 'unprocessable',
@@ -152,6 +156,41 @@ export const CreateReviewResponseSchema = z.discriminatedUnion('outcome', [
 ]);
 
 export type CreateReviewResponseType = z.infer<typeof CreateReviewResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* The signed-in user's review world — GET /api/users/me/*                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Three feeds, three tabs, one identity — resolved from the cookie in every case.
+ *
+ * `me` is in the PATH rather than a `userId` query parameter, and that is the contract,
+ * not a naming preference: a parameter is a thing a caller supplies, and the first person
+ * to try `?userId=` on a route that has one has found everyone else's reviews. There is
+ * nothing to supply here. The path says whose, the cookie answers it.
+ *
+ * Unpaginated on purpose. These are one person's own records over one demo lifetime —
+ * tens of rows, not thousands — and a page control over a list that never fills a screen
+ * is furniture. The envelopes still carry `items` so that adding paging later is an
+ * additive change to the schema rather than a shape change through every consumer.
+ */
+export const MyReviewsResponseSchema = z.object({
+  items: z.array(ReviewWithStaySchema),
+});
+
+export type MyReviewsResponseType = z.infer<typeof MyReviewsResponseSchema>;
+
+export const MyGuestReviewsResponseSchema = z.object({
+  items: z.array(GuestReviewWithStaySchema),
+});
+
+export type MyGuestReviewsResponseType = z.infer<typeof MyGuestReviewsResponseSchema>;
+
+export const ReviewableStaysResponseSchema = z.object({
+  items: z.array(ReviewableStaySchema),
+});
+
+export type ReviewableStaysResponseType = z.infer<typeof ReviewableStaysResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* Favorites                                                                   */

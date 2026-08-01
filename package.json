@@ -1,6 +1,6 @@
 {
   "name": "calator",
-  "version": "0.4.1",
+  "version": "0.5.1",
   "private": true,
   "description": "Călător — a boutique travel booking app. Classic by day, neon by night.",
   "license": "UNLICENSED",
@@ -10,6 +10,8 @@
     "pnpm": ">=11.0.0"
   },
   "scripts": {
+    "//showcase": "The one command to hand someone who just cloned this: sets the database up if it never has been, then starts the app and Storybook together. Safe to type twice, which `db:setup && dev` is not — `db:seed` is idempotent by DELETION, so re-running that pair destroys the booking you made on the first.",
+    "showcase": "node scripts/showcase.mjs",
     "//db:setup": "NOT named `setup`: pnpm has a built-in `setup` command that rewrites your shell profile, and built-ins win over scripts. A README saying `pnpm setup` would have sent every reader somewhere unexpected.",
     "db:setup": "pnpm db:migrate && pnpm db:seed",
     "dev": "turbo run dev",

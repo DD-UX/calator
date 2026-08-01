@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
  * `pnpm --filter ui build-storybook` refreshes it whenever the stories have moved on.
  *
  * A FAILED STORYBOOK BUILD FAILS THE WEB BUILD, deliberately. The alternative — warn and
- * ship without it — deploys a `/design` route whose iframe 404s, which is the kind of
+ * ship without it — deploys a `/design-system` route whose iframe 404s, which is the kind of
  * half-shipped feature that reads as an oversight rather than a cut. The cost is real and
  * worth naming: a broken story can block an app deploy. That trade is acceptable here
  * because Storybook already gates `pnpm test:a11y`, so a Storybook that cannot build is

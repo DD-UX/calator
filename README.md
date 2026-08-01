@@ -397,7 +397,8 @@ writes, and `pnpm showcase` refuses outright.
 ### The design system, on the deploy
 
 Storybook ships with the app at
-**[calator-web.vercel.app/design](https://calator-web.vercel.app/design)** — every
+**[calator-web.vercel.app/design-system](https://calator-web.vercel.app/design-system)** —
+every
 component, both themes, no local checkout required. `apps/web`'s build runs
 `scripts/embed-storybook.mjs` before `next build`: it builds `packages/ui`'s Storybook if
 no build is present, then copies the result into `apps/web/public/storybook/`. The copy is
@@ -408,7 +409,7 @@ The order matters and is the one thing that is easy to get wrong: Next reads `pu
 _while_ it builds, so a directory that appears afterwards is not in the output. The first
 attempt copied after the build and every asset 404'd.
 
-`/design` is a real route rather than the raw static path because Next serves `public/`
+`/design-system` is a real route rather than the raw static path because Next serves `public/`
 verbatim but does no directory-index resolution — `/storybook/index.html` is a 200 and
 bare `/storybook` is a 404. The route owns the clean URL, keeps the file layout an
 internal detail, and gets a title and `noindex` on the way. It is **not linked from

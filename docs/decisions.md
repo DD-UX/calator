@@ -1674,7 +1674,7 @@ runbook carries the `source` line it always needed, and wiring
 
 ## Storybook on the deploy — a route in front of a folder
 
-The design system is reachable at `/design` on the deployed app. It is the same
+The design system is reachable at `/design-system` on the deployed app. It is the same
 `storybook-static` build that `pnpm --filter ui storybook` serves locally, copied into
 `apps/web/public/storybook/` by `apps/web/scripts/embed-storybook.mjs` immediately before
 `next build`.

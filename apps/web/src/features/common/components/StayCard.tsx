@@ -3,6 +3,7 @@
 import Link from 'next/link';
 
 import type { StayModel } from '@calator/schemas/stay';
+import type { StayTypeColorKeyType } from '@calator/ui/constants/stay-type-colors';
 import { Badge } from '@calator/ui/components/Badge';
 import { Card, CardBody, CardMedia } from '@calator/ui/components/Card';
 import { FlexItem } from '@calator/ui/components/FlexItem';
@@ -67,7 +68,7 @@ export function StayCard({ stay, trip = {}, className }: StayCardProps) {
               {stay.name}
             </Link>
           </h3>
-          <Badge variant="neutral" className="shrink-0 capitalize">
+          <Badge stayType={stay.type as StayTypeColorKeyType} className="shrink-0 capitalize">
             {stay.type}
           </Badge>
         </FlexItem>

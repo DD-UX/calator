@@ -74,6 +74,20 @@
    */
   --cal-heart: #b23a48;
 
+  /**
+   * STAY TYPE COLORS — decorative classification only, never interactive.
+   * Each stay type gets a color pair (foreground/background) for badge rendering.
+   * Used only for type badges, never on buttons — the color grammar stands.
+   */
+  --cal-type-hotel: #0f6b62;
+  --cal-type-hotel-soft: #e2efe9;
+  --cal-type-apartment: #a97b2f;
+  --cal-type-apartment-soft: #f3e5c9;
+  --cal-type-cabin: #4f6b3a;
+  --cal-type-cabin-soft: #e6ecdd;
+  --cal-type-unique: #6b4a7a;
+  --cal-type-unique-soft: #ece3f0;
+
   /* Borders */
   --cal-border: #ded0bb;
   --cal-border-subtle: #ece2d4;
@@ -161,6 +175,19 @@
    */
   --cal-heart: #ff0080;
 
+  /**
+   * STAY TYPE COLORS — decorative classification only, never interactive.
+   * Neon uses cyan / gold / electric green / bright purple with 12% alpha softs.
+   */
+  --cal-type-hotel: #00ffff;
+  --cal-type-hotel-soft: rgb(0 255 255 / 0.12);
+  --cal-type-apartment: #f5c84c;
+  --cal-type-apartment-soft: rgb(245 200 76 / 0.12);
+  --cal-type-cabin: #00ff88;
+  --cal-type-cabin-soft: rgb(0 255 136 / 0.12);
+  --cal-type-unique: #b967ff;
+  --cal-type-unique-soft: rgb(185 103 255 / 0.12);
+
   /* Borders */
   --cal-border: #2a2d4a;
   --cal-border-subtle: #1f2238;
@@ -235,6 +262,15 @@
   --color-gold-soft: var(--cal-gold-soft);
 
   --color-heart: var(--cal-heart);
+
+  --color-type-hotel: var(--cal-type-hotel);
+  --color-type-hotel-soft: var(--cal-type-hotel-soft);
+  --color-type-apartment: var(--cal-type-apartment);
+  --color-type-apartment-soft: var(--cal-type-apartment-soft);
+  --color-type-cabin: var(--cal-type-cabin);
+  --color-type-cabin-soft: var(--cal-type-cabin-soft);
+  --color-type-unique: var(--cal-type-unique);
+  --color-type-unique-soft: var(--cal-type-unique-soft);
 
   --color-border: var(--cal-border);
   --color-border-subtle: var(--cal-border-subtle);

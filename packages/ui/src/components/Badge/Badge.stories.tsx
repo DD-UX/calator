@@ -111,3 +111,30 @@ export const WithIcons: Story = {
     </div>
   ),
 };
+
+/**
+ * Stay-type color coding — decorative classification, never interactive.
+ *
+ * Each type gets a color pair (foreground/background) that is consistent across
+ * the app. Same type = same color on every surface. These colors are NEVER used
+ * on buttons — the color grammar stands: teal acts, gold informs, the heart loves,
+ * type colors classify.
+ */
+export const StayTypes: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-3">
+      <Badge stayType="hotel" className="capitalize">
+        Hotel
+      </Badge>
+      <Badge stayType="apartment" className="capitalize">
+        Apartment
+      </Badge>
+      <Badge stayType="cabin" className="capitalize">
+        Cabin
+      </Badge>
+      <Badge stayType="unique" className="capitalize">
+        Unique
+      </Badge>
+    </div>
+  ),
+};

@@ -1,5 +1,7 @@
 import type { HTMLAttributes, PropsWithChildren } from 'react';
 
+import type { StayTypeColorKeyType } from '../../constants/stay-type-colors.ts';
+import { STAY_TYPE_COLOR } from '../../constants/stay-type-colors.ts';
 import { cn } from '../../lib/cn.ts';
 
 /**
@@ -38,14 +40,31 @@ const BADGE_VARIANT = {
 
 export interface BadgeProps extends PropsWithChildren, HTMLAttributes<HTMLSpanElement> {
   variant?: keyof typeof BADGE_VARIANT;
+  /**
+   * Stay-type color coding — decorative classification only.
+   *
+   * When `stayType` is provided, the variant prop is ignored and the badge renders
+   * with the type-specific color pair. This is a separate path rather than adding
+   * four new variants because the stay types are a domain concern that the design
+   * system knows nothing about — it just knows how to paint keyed strings.
+   */
+  stayType?: StayTypeColorKeyType;
 }
 
-export function Badge({ variant = 'neutral', className, children, ...props }: BadgeProps) {
+export function Badge({
+  variant = 'neutral',
+  stayType,
+  className,
+  children,
+  ...props
+}: BadgeProps) {
+  const colorClasses = stayType !== undefined ? STAY_TYPE_COLOR[stayType] : BADGE_VARIANT[variant];
+
   return (
     <span
       className={cn(
         'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
-        BADGE_VARIANT[variant],
+        colorClasses,
         className,
       )}
       {...props}

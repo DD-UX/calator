@@ -1524,3 +1524,20 @@ tab and its held-for-review chip unreachable in a demo — a reviewer would have
 a review AND trip the spam filter to see a state the app already supports. Maya now arrives
 with two reviews behind her, one published and one held, and four past trips so that
 populating one tab does not starve the other.
+
+## Wave F — stay-type color coding: the domain-agnostic solution
+
+**The tension:** per-type color coding requires mapping domain types (hotel/apartment/cabin/unique
+from `@calator/schemas`) to color classes, but `packages/ui` is domain-agnostic by design
+(AGENTS.md: no domain imports, data via props). The UI kit cannot import `STAY_TYPE` from schemas.
+
+**The resolution:** `packages/ui` defines a plain string-keyed map (`STAY_TYPE_COLOR`) with keys
+that happen to align with the domain enum. The app casts the domain type to the UI key type at
+the call site (`stay.type as StayTypeColorKeyType`), keeping the boundary explicit. Badge gains
+a `stayType?: StayTypeColorKeyType` prop that overrides `variant` when present. The color tokens
+live in `theme.css` as `--cal-type-*` pairs (foreground + soft background, both themes, AA-checked),
+wired to Tailwind via `@theme inline`, and exported from the package via `./constants/*`.
+
+Why not a type-only import? Type-only imports erase at runtime, so the schemas enum values would
+still be unreachable for the value map keyed by them. The string-key approach keeps the types
+aligned (via the cast) while preserving the kit's domain independence.

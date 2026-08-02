@@ -260,7 +260,8 @@ The full log, including rejected alternatives, lives in
   is demonstrable rather than described.
 - **URL-state search** — applied filters live in the query string, so every result set is
   shareable and the back button behaves. Draft edits in the filter panel stay local until
-  applied.
+  applied. Applied dates travel: a range picked in the filters narrows the results by
+  availability and arrives at the stay's page already selected.
 - **Money is integer cents** everywhere — storage, transport and arithmetic. It becomes a
   string once, at the render edge.
 - **Two themes, one token sheet.** Components read `--cal-*` custom properties and never a

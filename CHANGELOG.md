@@ -10,6 +10,23 @@ when a phase lands and the full gate is green.
 
 ## [Unreleased]
 
+## [1.0.1] — 2026-08-02 — The filters tell the truth — prices in the unit the API reads, and dates that travel
+
+### Added
+
+- **stays:** filter by dates, and carry them into the stay (`8d6a9c2`)
+
+### Fixed
+
+- **ui:** give pressable things a pointer again (`a4d076a`)
+- **stays:** resync the filter panel when the URL clears it (`13afd5b`)
+- **stays:** send the price filter in cents, the unit the API actually reads (`752a11d`)
+
+### Documentation
+
+- re-shoot the search comps now that the panel holds a calendar (`459112a`)
+- strike the two next-steps the date filter just delivered (`b7d09d3`)
+
 ## [1.0.0] — 2026-08-02 — Submission-ready
 
 ### Added
@@ -329,3 +346,4 @@ three cannot drift apart. No product code yet.
 [0.5.0]: https://github.com/DD-UX/calator/compare/v0.4.1...v0.5.0
 [0.5.1]: https://github.com/DD-UX/calator/compare/v0.5.0...v0.5.1
 [1.0.0]: https://github.com/DD-UX/calator/compare/v0.5.1...v1.0.0
+[1.0.1]: https://github.com/DD-UX/calator/compare/v1.0.0...v1.0.1

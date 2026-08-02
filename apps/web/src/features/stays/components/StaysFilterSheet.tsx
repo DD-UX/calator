@@ -3,8 +3,6 @@
 import { Filter, X } from 'lucide-react';
 import { useState } from 'react';
 
-import type { StaysQueryType } from '@calator/schemas/api';
-import type { StayTypeType } from '@calator/schemas/constants';
 import { STAY_TYPE } from '@calator/schemas/constants';
 import { Button } from '@calator/ui/components/Button';
 import { FlexItem } from '@calator/ui/components/FlexItem';
@@ -20,8 +18,14 @@ import {
   SheetTrigger,
 } from '@calator/ui/components/Sheet';
 
+import type { StaysFilterDraftType, StaysFiltersType } from '../types/filter-draft.types.ts';
 import { STAY_TYPE_LABEL } from '../constants/type.constants.ts';
-import { fromEuroInput, toEuroInput } from '../helpers/price-input.helpers.ts';
+import {
+  appliedSignature,
+  EMPTY_DRAFT,
+  fromDraft,
+  toDraft,
+} from '../helpers/filter-draft.helpers.ts';
 
 /**
  * The filter panel — a Sheet on mobile, inline from `lg` up.
@@ -44,8 +48,8 @@ import { fromEuroInput, toEuroInput } from '../helpers/price-input.helpers.ts';
 
 export interface StaysFilterSheetProps {
   /** The applied filters from the URL — the draft's initial state. */
-  filters: Pick<StaysQueryType, 'type' | 'city' | 'minPrice' | 'maxPrice' | 'guests'>;
-  onApply: (filters: StaysFilterSheetProps['filters']) => void;
+  filters: StaysFiltersType;
+  onApply: (filters: StaysFiltersType) => void;
   onClear: () => void;
 }
 
@@ -61,45 +65,47 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
   const [open, setOpen] = useState(false);
 
   // Draft state — local until Apply is pressed.
-  const [draftType, setDraftType] = useState(filters.type ?? '');
-  const [draftCity, setDraftCity] = useState(filters.city ?? '');
-  const [draftMinPrice, setDraftMinPrice] = useState(toEuroInput(filters.minPrice));
-  const [draftMaxPrice, setDraftMaxPrice] = useState(toEuroInput(filters.maxPrice));
-  const [draftGuests, setDraftGuests] = useState(filters.guests?.toString() ?? '');
+  const [draft, setDraft] = useState(() => toDraft(filters));
 
-  // Sync draft state when applied filters change from outside (e.g. Clear All button).
-  const resetDraft = () => {
-    setDraftType(filters.type ?? '');
-    setDraftCity(filters.city ?? '');
-    setDraftMinPrice(toEuroInput(filters.minPrice));
-    setDraftMaxPrice(toEuroInput(filters.maxPrice));
-    setDraftGuests(filters.guests?.toString() ?? '');
+  /*
+   * RESYNC WHEN THE URL MOVES UNDERNEATH US. Applied filters can change without this
+   * panel being touched: the empty state's "Clear all filters" button calls the page's
+   * clear handler directly, and the back button rewrites the query too. `useState` only
+   * reads its initial value once, so the desktop panel — which never unmounts and never
+   * fires `onOpenChange` — went on displaying filters that were no longer applied.
+   *
+   * This is React's documented "adjust state when a prop changes" pattern: compare against
+   * the previous value during render and set state immediately, so the stale draft is
+   * never painted. Not an effect — an effect would render the wrong values first and
+   * correct them in a second pass.
+   */
+  const signature = appliedSignature(filters);
+  const [syncedSignature, setSyncedSignature] = useState(signature);
+
+  if (signature !== syncedSignature) {
+    setSyncedSignature(signature);
+    setDraft(toDraft(filters));
+  }
+
+  const setDraftField = (field: keyof StaysFilterDraftType, value: string) => {
+    setDraft((current) => ({ ...current, [field]: value }));
   };
 
   const handleApply = () => {
-    onApply({
-      type: draftType ? (draftType as StayTypeType) : undefined,
-      city: draftCity || undefined,
-      minPrice: fromEuroInput(draftMinPrice),
-      maxPrice: fromEuroInput(draftMaxPrice),
-      guests: draftGuests ? Number(draftGuests) : undefined,
-    });
+    onApply(fromDraft(draft));
     setOpen(false);
   };
 
   const handleClear = () => {
-    setDraftType('');
-    setDraftCity('');
-    setDraftMinPrice('');
-    setDraftMaxPrice('');
-    setDraftGuests('');
+    setDraft(EMPTY_DRAFT);
     onClear();
     setOpen(false);
   };
 
   const handleOpenChange = (newOpen: boolean) => {
     setOpen(newOpen);
-    if (newOpen) resetDraft();
+    // Reopening discards unapplied edits — the sheet reflects what is actually applied.
+    if (newOpen) setDraft(toDraft(filters));
   };
 
   const content = (
@@ -108,15 +114,15 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
         <Select
           label="Type"
           options={TYPE_OPTIONS}
-          value={draftType}
-          onValueChange={setDraftType}
+          value={draft.type}
+          onValueChange={(value) => setDraftField('type', value)}
         />
 
         <Input
           label="City"
           placeholder="e.g. Lisbon"
-          value={draftCity}
-          onChange={(e) => setDraftCity(e.target.value)}
+          value={draft.city}
+          onChange={(e) => setDraftField('city', e.target.value)}
         />
 
         <FlexItem direction="col" gap="sm">
@@ -126,15 +132,15 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
               aria-label="Minimum price"
               type="number"
               placeholder="Min"
-              value={draftMinPrice}
-              onChange={(e) => setDraftMinPrice(e.target.value)}
+              value={draft.minPrice}
+              onChange={(e) => setDraftField('minPrice', e.target.value)}
             />
             <Input
               aria-label="Maximum price"
               type="number"
               placeholder="Max"
-              value={draftMaxPrice}
-              onChange={(e) => setDraftMaxPrice(e.target.value)}
+              value={draft.maxPrice}
+              onChange={(e) => setDraftField('maxPrice', e.target.value)}
             />
           </FlexItem>
         </FlexItem>
@@ -143,8 +149,8 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
           label="Guests"
           type="number"
           placeholder="1"
-          value={draftGuests}
-          onChange={(e) => setDraftGuests(e.target.value)}
+          value={draft.guests}
+          onChange={(e) => setDraftField('guests', e.target.value)}
         />
       </FlexItem>
 
@@ -196,15 +202,15 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
           <Select
             label="Type"
             options={TYPE_OPTIONS}
-            value={draftType}
-            onValueChange={setDraftType}
+            value={draft.type}
+            onValueChange={(value) => setDraftField('type', value)}
           />
 
           <Input
             label="City"
             placeholder="e.g. Lisbon"
-            value={draftCity}
-            onChange={(e) => setDraftCity(e.target.value)}
+            value={draft.city}
+            onChange={(e) => setDraftField('city', e.target.value)}
           />
 
           <FlexItem direction="col" gap="sm">
@@ -214,15 +220,15 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
                 aria-label="Minimum price"
                 type="number"
                 placeholder="Min"
-                value={draftMinPrice}
-                onChange={(e) => setDraftMinPrice(e.target.value)}
+                value={draft.minPrice}
+                onChange={(e) => setDraftField('minPrice', e.target.value)}
               />
               <Input
                 aria-label="Maximum price"
                 type="number"
                 placeholder="Max"
-                value={draftMaxPrice}
-                onChange={(e) => setDraftMaxPrice(e.target.value)}
+                value={draft.maxPrice}
+                onChange={(e) => setDraftField('maxPrice', e.target.value)}
               />
             </FlexItem>
           </FlexItem>
@@ -231,8 +237,8 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
             label="Guests"
             type="number"
             placeholder="1"
-            value={draftGuests}
-            onChange={(e) => setDraftGuests(e.target.value)}
+            value={draft.guests}
+            onChange={(e) => setDraftField('guests', e.target.value)}
           />
 
           <Button onClick={handleApply} className="mt-2">

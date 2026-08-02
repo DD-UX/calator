@@ -147,6 +147,73 @@ describe('StaysFilterSheet', () => {
     expect(screen.getAllByLabelText(/maximum price/i)[0]).toHaveValue(150);
   });
 
+  it('clears the boxes when the applied filters are cleared from outside the panel', () => {
+    /*
+     * THE REGRESSION, PINNED. The empty state's "Clear all filters" button calls the
+     * page's clear handler directly — it never touches this component's own Clear. The
+     * URL emptied, the results reset, and the desktop panel went on showing "Lisbon" as
+     * though it were still applied, because `useState` reads its initial value once and
+     * the only resync was wired to the sheet opening (which the always-visible desktop
+     * panel never does).
+     */
+    const { rerender } = render(
+      <StaysFilterSheet
+        filters={{ ...defaultFilters, city: 'Lisbon', minPrice: 5000, guests: 2 }}
+        onApply={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByLabelText(/city/i)[0]).toHaveValue('Lisbon');
+
+    rerender(<StaysFilterSheet filters={defaultFilters} onApply={vi.fn()} onClear={vi.fn()} />);
+
+    expect(screen.getAllByLabelText(/city/i)[0]).toHaveValue('');
+    expect(screen.getAllByLabelText(/minimum price/i)[0]).toHaveValue(null);
+    expect(screen.getAllByLabelText(/guests/i)[0]).toHaveValue(null);
+  });
+
+  it('shows newly applied filters that arrived from the URL', () => {
+    // The same resync in the other direction: back/forward navigation rewrites the query
+    // without the panel being touched, and the panel has to follow.
+    const { rerender } = render(
+      <StaysFilterSheet filters={defaultFilters} onApply={vi.fn()} onClear={vi.fn()} />,
+    );
+
+    rerender(
+      <StaysFilterSheet
+        filters={{ ...defaultFilters, city: 'Porto', maxPrice: 15000 }}
+        onApply={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByLabelText(/city/i)[0]).toHaveValue('Porto');
+    expect(screen.getAllByLabelText(/maximum price/i)[0]).toHaveValue(150);
+  });
+
+  it('keeps an unapplied edit while the applied filters stand still', async () => {
+    /*
+     * The guard against overcorrecting: `filters` is a fresh object on every render, so a
+     * resync keyed on identity would fire constantly and eat a word as it was being typed.
+     * The comparison is over values, and equal values mean leave the draft alone.
+     */
+    const { rerender } = render(
+      <StaysFilterSheet filters={defaultFilters} onApply={vi.fn()} onClear={vi.fn()} />,
+    );
+
+    const cityInput = screen.getAllByLabelText(/city/i)[0];
+    if (!cityInput) throw new Error('City input not found');
+    await userEvent.type(cityInput, 'Porto');
+
+    // A re-render for an unrelated reason — same applied filters, brand new object.
+    rerender(
+      <StaysFilterSheet filters={{ ...defaultFilters }} onApply={vi.fn()} onClear={vi.fn()} />,
+    );
+
+    expect(screen.getAllByLabelText(/city/i)[0]).toHaveValue('Porto');
+  });
+
   it('passes undefined for empty fields instead of empty strings', async () => {
     // Why this matters: the schema coerces empty strings to 0, not undefined — an
     // explicit undefined means "not filtering by this field".

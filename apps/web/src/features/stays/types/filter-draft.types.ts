@@ -1,0 +1,25 @@
+import type { StaysQueryType } from '@calator/schemas/api';
+
+/**
+ * APPLIED filters: the slice of the stays query the filter panel owns. This lives in the
+ * URL and is the only version of the truth that reaches `/api/stays`. Prices are in cents
+ * here, because that is the unit the endpoint compares against `nightly_price_cents`.
+ */
+export type StaysFiltersType = Pick<
+  StaysQueryType,
+  'type' | 'city' | 'minPrice' | 'maxPrice' | 'guests'
+>;
+
+/**
+ * DRAFT filters: what the panel's controls currently hold. Every field is a string
+ * because every field is an `<input>`/`<select>` value, and a controlled input holds `''`
+ * when empty rather than `undefined` — the distinction the draft→applied conversion has to
+ * put back. Prices are in euros here, because the boxes are labelled `(€)`.
+ */
+export interface StaysFilterDraftType {
+  type: string;
+  city: string;
+  minPrice: string;
+  maxPrice: string;
+  guests: string;
+}

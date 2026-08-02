@@ -53,6 +53,31 @@ export function computeBookingPrice({
 }
 
 /**
+ * The two directions of the render edge, for controls that TAKE money as well as show it.
+ *
+ * `formatMoney` below is the read edge and was, for a long time, the only edge that
+ * existed — which is precisely how the price filter shipped broken. The panel is labelled
+ * "Price per night (€)", so a traveller types `100` meaning a hundred euros; the value
+ * went to `/api/stays` untouched and was compared against `nightly_price_cents`, i.e. one
+ * euro. Every stay in the seed costs between €69 and €260, so a max of "100" matched
+ * nothing and a min of "100" matched everything — a filter that looked broken in one
+ * direction and inert in the other, from a single missing multiplication.
+ *
+ * Naming them as a pair, next to the formatter, is the point: an input that accepts money
+ * has a boundary to cross too, and it now has somewhere to cross it.
+ *
+ * `Math.round` rather than `Math.trunc` because the input accepts decimals: `19.99` is
+ * 1999 cents, and floating point renders that product as 1998.9999999999998.
+ */
+export function eurosToCents(euros: number): number {
+  return Math.round(euros * 100);
+}
+
+export function centsToEuros(cents: number): number {
+  return cents / 100;
+}
+
+/**
  * Cents → a localized string. The one place money becomes text.
  */
 export function formatMoney(cents: number, currency: string, locale = 'en-IE'): string {

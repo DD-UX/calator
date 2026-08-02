@@ -1,7 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
 import { TAX_RATE } from './constants.ts';
-import { computeBookingPrice, formatMoney } from './money.ts';
+import { centsToEuros, computeBookingPrice, eurosToCents, formatMoney } from './money.ts';
+
+describe('eurosToCents / centsToEuros', () => {
+  it('rounds instead of truncating, so a decimal keeps its cents', () => {
+    // 19.99 * 100 is 1998.9999999999998 in IEEE-754 — `Math.trunc` would drop a cent, and
+    // "a booking total that is a cent off is a bug report you cannot reproduce".
+    expect(eurosToCents(19.99)).toBe(1999);
+    expect(eurosToCents(0.1)).toBe(10);
+    expect(eurosToCents(0.29)).toBe(29);
+  });
+
+  it('always produces an integer, which is what the schemas demand', () => {
+    for (const euros of [0, 1, 69, 19.99, 260.5]) {
+      expect(Number.isInteger(eurosToCents(euros))).toBe(true);
+    }
+  });
+
+  it('round-trips through both directions', () => {
+    for (const euros of [0, 1, 69, 19.99, 260.5]) {
+      expect(centsToEuros(eurosToCents(euros))).toBe(euros);
+    }
+  });
+});
 
 describe('computeBookingPrice', () => {
   const base = { nightlyPriceCents: 12_500, cleaningFeeCents: 4_000 };

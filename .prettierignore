@@ -3,6 +3,7 @@ node_modules/
 dist/
 out/
 storybook-static/
+apps/web/public/storybook/
 coverage/
 .turbo/
 pnpm-lock.yaml

@@ -19,6 +19,7 @@ import {
 import { useAsyncResource } from '~/features/common/hooks/useAsyncResource.ts';
 import { useInitialLoad } from '~/features/common/hooks/useInitialLoad.ts';
 
+import type { StaysFiltersType } from '../types/filter-draft.types.ts';
 import { StaysFilterSheet } from './StaysFilterSheet.tsx';
 import { StaysGrid } from './StaysGrid.tsx';
 import { StaysGridSkeleton } from './StaysGridSkeleton.tsx';
@@ -105,12 +106,20 @@ export function StaysContent() {
   );
 
   const handleFilterApply = useCallback(
-    (filters: Pick<StaysQueryType, 'type' | 'city' | 'minPrice' | 'maxPrice' | 'guests'>) => {
+    (filters: StaysFiltersType) => {
       updateQuery({ ...filters, page: 1 });
     },
     [updateQuery],
   );
 
+  /*
+   * CLEAR MEANS CLEAR, DATES INCLUDED. The panel offers the range, so the panel's clear
+   * has to take it back — leaving `checkIn`/`checkOut` behind would strand the one filter
+   * capable of emptying the results while the button that promised to undo it reported
+   * success. The trip dates are read back out of the URL by the stay cards, so a
+   * half-cleared query would also keep sending a range onward to the details page that
+   * the search no longer claims to be filtering by.
+   */
   const handleFilterClear = useCallback(() => {
     updateQuery({
       q: undefined,
@@ -119,6 +128,8 @@ export function StaysContent() {
       minPrice: undefined,
       maxPrice: undefined,
       guests: undefined,
+      checkIn: undefined,
+      checkOut: undefined,
       page: 1,
     });
   }, [updateQuery]);
@@ -153,7 +164,7 @@ export function StaysContent() {
          * only `flex-1`, paid for it by truncating its own placeholder. A column has no
          * width to negotiate.
          */}
-        <FlexItem direction="col" gap="md" className="md:flex-row md:items-center">
+        <FlexItem direction="col" gap="md" className="md:flex-row md:items-end">
           <StaysSearchInput
             value={query.q ?? ''}
             onSearch={handleSearch}
@@ -183,6 +194,8 @@ export function StaysContent() {
             minPrice: query.minPrice,
             maxPrice: query.maxPrice,
             guests: query.guests,
+            checkIn: query.checkIn,
+            checkOut: query.checkOut,
           }}
           onApply={handleFilterApply}
           onClear={handleFilterClear}

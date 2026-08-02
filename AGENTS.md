@@ -76,7 +76,7 @@ pnpm --filter ui storybook    # design system workbench
 pnpm db:reset                 # delete local db file, migrate, re-seed (LOCAL ONLY — see db rules)
 pnpm db:generate              # drizzle-kit: diff schema → new migration
 pnpm db:migrate / db:seed     # local file, always — these read NO env files
-pnpm db:migrate:remote / db:seed:remote   # Turso, reading .env.turso — explicit, never implicit
+pnpm db:migrate:remote / db:seed:remote   # Turso — export the vars first; refuses a file: URL
 pnpm db:studio                # drizzle-kit studio — inspect data
 pnpm format                   # prettier --write --cache (sorted imports + sorted TW classes)
 pnpm validate                 # format check + typecheck + lint + unit tests (the Stop hook runs this)
@@ -283,9 +283,13 @@ added once: `StayDetailsAmenities`, never `StayDetailsStayDetails`; the core pie
   injected `CALATOR_TURSO_DATABASE_URL`/`CALATOR_TURSO_AUTH_TOKEN` honoured as
   fallbacks), the same driver speaks to Turso — which exists solely for the Vercel
   deploy. All db access is async.
-- **Environment boundary (hard rule):** local scripts (`db:migrate`/`db:seed`/
-  `db:reset`) read NO env files. Remote work is explicit: the `:remote` variants read
-  `.env.turso` (gitignored, auto-loaded by nothing else) via `node --env-file`. The
+- **Environment boundary (hard rule):** NO script reads an env file — not the local ones,
+  not the `:remote` ones. A `.env`/`.env.turso` in the repo is inert until it is exported
+  (`set -a; source .env.turso; set +a`), so a file left behind cannot redirect a later
+  run. What `:remote` adds is a refusal, not a loader: it exits non-zero when the resolved
+  URL is still `file:`, which catches the export you forgot. (Wiring
+  `node --env-file-if-exists=.env.turso` onto the two `:remote` scripts is the documented
+  next step — until it lands, do not write docs that claim they load anything.) The
   reset script's delete branch keys off the URL scheme (`file:` only) — a remote target
   can never be "reset" by unlinking anything; against a remote it degrades to migrate +
   seed, and the seed is idempotent by deletion.

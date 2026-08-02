@@ -10,6 +10,42 @@ when a phase lands and the full gate is green.
 
 ## [Unreleased]
 
+## [1.0.1] — 2026-08-02 — The filters tell the truth — prices in the unit the API reads, and dates that travel
+
+### Added
+
+- **stays:** filter by dates, and carry them into the stay (`8d6a9c2`)
+
+### Fixed
+
+- **ui:** give pressable things a pointer again (`a4d076a`)
+- **stays:** resync the filter panel when the URL clears it (`13afd5b`)
+- **stays:** send the price filter in cents, the unit the API actually reads (`752a11d`)
+
+### Documentation
+
+- re-shoot the search comps now that the panel holds a calendar (`459112a`)
+- strike the two next-steps the date filter just delivered (`b7d09d3`)
+
+## [1.0.0] — 2026-08-02 — Submission-ready
+
+### Added
+
+- **web:** serve the design system at /design on the deploy (`e40980c`)
+
+### Changed
+
+- **web:** rename the design system route to /design-system (`bb6c48f`)
+
+### Fixed
+
+- **stays:** align the toolbar on its baseline and let cards fill their row (`8c67082`)
+
+### Documentation
+
+- add the full next-steps catalog and trim README to point at it (`c39596b`)
+- point at the live deploy, and stop promising an env file nothing loads (`e1f71a9`)
+
 ## [0.5.1] — 2026-08-01 — Documentation only — the hosted path written down, and a guardrail described honestly
 
 ### Documentation
@@ -309,3 +345,5 @@ three cannot drift apart. No product code yet.
 [0.4.1]: https://github.com/DD-UX/calator/compare/v0.4.0...v0.4.1
 [0.5.0]: https://github.com/DD-UX/calator/compare/v0.4.1...v0.5.0
 [0.5.1]: https://github.com/DD-UX/calator/compare/v0.5.0...v0.5.1
+[1.0.0]: https://github.com/DD-UX/calator/compare/v0.5.1...v1.0.0
+[1.0.1]: https://github.com/DD-UX/calator/compare/v1.0.0...v1.0.1

@@ -10,10 +10,11 @@ and what hosts have written about you.
 
 > Călător — "traveler" in Romanian, a nod to Lateral's roots.
 
-> **Not deployed.** Everything below runs from a fresh clone with no env file and no
-> external service. The deploy is one `git push` away and the runbook is
-> [written out below](#deploy); it is left undone deliberately, because pushing this
-> repository is the reviewer's call, not the build's.
+> **Live: [calator-web.vercel.app](https://calator-web.vercel.app)** — Next.js on Vercel,
+> data on Turso, seeded from the same deterministic fixture you get locally. Nothing below
+> requires it: everything also runs from a fresh clone with no env file and no external
+> service, because `packages/db` picks its world from the environment and defaults to a
+> file on disk. The [runbook is written out below](#deploy).
 
 |                                                     Classic |                                                  Neon |
 | ----------------------------------------------------------: | ----------------------------------------------------: |
@@ -259,7 +260,8 @@ The full log, including rejected alternatives, lives in
   is demonstrable rather than described.
 - **URL-state search** — applied filters live in the query string, so every result set is
   shareable and the back button behaves. Draft edits in the filter panel stay local until
-  applied.
+  applied. Applied dates travel: a range picked in the filters narrows the results by
+  availability and arrives at the stay's page already selected.
 - **Money is integer cents** everywhere — storage, transport and arithmetic. It becomes a
   string once, at the render edge.
 - **Two themes, one token sheet.** Components read `--cal-*` custom properties and never a
@@ -295,8 +297,7 @@ test could see — because the unit tests mock the very hooks that carried them.
 never re-fetched when the URL changed, so filtering and paging rewrote the address bar
 while the grid sat frozen; and `useAsyncResource` reported "loaded, zero results" on its
 first render, so every list server-rendered its empty state before it had asked a
-question. Both are fixed, both have regression tests, and the second is written up in
-[`docs/decisions.md`](docs/decisions.md).
+question. Both are fixed, both have regression tests.
 
 ---
 
@@ -338,7 +339,7 @@ Commits are [Conventional Commits](https://www.conventionalcommits.org). Version
 **milestones, not pushes** — a phase lands, the gate is green, and `pnpm release` reads
 the commits since the last tag, writes the [`CHANGELOG.md`](./CHANGELOG.md) section,
 bumps the version and cuts an annotated tag. `scripts/release.mjs` is ~200 lines and
-never pushes; see [decisions](./docs/decisions.md#releases) for why not `semantic-release`.
+never pushes.
 
 CI runs three independent jobs so one push reports everything that is wrong: `verify`
 (format → typecheck → lint → unit → build), `e2e`, and `a11y`. All three run against a
@@ -346,8 +347,9 @@ freshly seeded local file database; no job needs a secret.
 
 ### Deploy
 
-The application code needs no changes to run against Turso — `packages/db` picks its
-world from the environment, and with nothing set it opens the local file.
+Deployed at **[calator-web.vercel.app](https://calator-web.vercel.app)**. The application
+code needs no changes to run against Turso — `packages/db` picks its world from the
+environment, and with nothing set it opens the local file.
 
 ```bash
 # 1. Create the database (Turso CLI, or the Vercel Marketplace integration)
@@ -355,11 +357,12 @@ turso db create calator
 turso db show calator --url          # → libsql://calator-<org>.turso.io
 turso db tokens create calator       # → the auth token
 
-# 2. Migrate and seed it — explicitly, from a gitignored .env.turso
+# 2. Migrate and seed it — explicitly, from a gitignored env file you export yourself
 cat > .env.turso <<'EOF'
 CALATOR_DB_URL=libsql://calator-<org>.turso.io
 CALATOR_DB_AUTH_TOKEN=<token>
 EOF
+set -a; source .env.turso; set +a   # nothing loads it for you — see the note below
 pnpm db:migrate:remote
 pnpm db:seed:remote
 
@@ -380,39 +383,46 @@ Two guardrails worth knowing about. `db:reset` deletes the database file only wh
 starts with `file:`; against a remote it degrades to migrate + seed, so there is no
 sequence of arguments that unlinks production.
 
-And the local scripts read **no env files** — only the `:remote` variants load
-`.env.turso`, so a file left in the repo cannot redirect a seed on its own. An **exported**
-variable is a different matter and deliberately still works, because that is the escape
-hatch [above](#optional-run-it-against-turso-instead); what it cannot do is happen
-quietly. `db:seed` prints `WARNING: seeding a REMOTE database: <url>` before it writes,
-and `pnpm showcase` refuses outright.
+And **no script reads an env file** — not the local ones, not the `:remote` ones. A `.env`
+or `.env.turso` sitting in the repo is inert until you export it yourself, so a file left
+behind after a deploy cannot redirect tomorrow's seed. What the `:remote` variants add is
+a refusal: `--remote` exits non-zero when the resolved URL is still `file:`, which catches
+the `source` you forgot before it seeds a throwaway file and reports success.
+
+An **exported** variable is a different matter and deliberately still works, because that
+is the escape hatch [above](#optional-run-it-against-turso-instead); what it cannot do is
+happen quietly. `db:seed` prints `WARNING: seeding a REMOTE database: <url>` before it
+writes, and `pnpm showcase` refuses outright.
+
+### The design system, on the deploy
+
+Storybook ships with the app at
+**[calator-web.vercel.app/design-system](https://calator-web.vercel.app/design-system)** —
+every
+component, both themes, no local checkout required. `apps/web`'s build runs
+`scripts/embed-storybook.mjs` before `next build`: it builds `packages/ui`'s Storybook if
+no build is present, then copies the result into `apps/web/public/storybook/`. The copy is
+gitignored — it is 9.7MB of fingerprinted chunks derived from a source that is itself
+generated, and committing it would mean regenerating and re-committing it on every push.
+
+The order matters and is the one thing that is easy to get wrong: Next reads `public/`
+_while_ it builds, so a directory that appears afterwards is not in the output. The first
+attempt copied after the build and every asset 404'd.
+
+`/design-system` is a real route rather than the raw static path because Next serves `public/`
+verbatim but does no directory-index resolution — `/storybook/index.html` is a 200 and
+bare `/storybook` is a 404. The route owns the clean URL, keeps the file layout an
+internal detail, and gets a title and `noindex` on the way. It is **not linked from
+anywhere in the app**, by choice: it is a reviewer's surface, not a user's one. Unlisted,
+not secured — nothing there reads data or accepts input.
 
 ---
 
 ## What I'd do next
 
-In the order I would actually do it.
-
-1. **Deploy it.** Everything above is written and untested against a real Turso instance;
-   that is the one claim in this README I cannot make with a straight face yet.
-2. **Finish the touch targets.** The heart is now 44px and pagination went 32px → 40px, but
-   the remaining icon affordances stop short of the 44px HIG bar: the theme toggle is 40px
-   and the account chip is 32px tall. All of them clear WCAG 2.2 AA's 24×24, so this is
-   polish rather than a defect — but it is a density change across both themes and every
-   story, which is why the rest was left rather than half-done.
-3. **A real availability index.** `GET /api/stays` filters availability in application code
-   before counting and paginating, which is correct and does not scale: it reads every
-   candidate stay's blocked ranges per request. At two dozen stays it is free; the fix is a
-   date-range index and a SQL-side `NOT EXISTS`, and it wants a dataset big enough to
-   measure.
-4. **Compare drawer** — the one Tier C feature, cut wholesale rather than shipped thin.
-5. **Payments and auth, honestly.** Both are mocked and labelled as mocks. Making either
-   real is integration work, not design work, and it would have crowded out the parts of
-   this build that show judgement.
-
-Cuts are recorded as they were made in [`docs/checklist.md`](docs/checklist.md) — `[x]`
-done, `[~]` partial with the reason, `[–]` deliberately not done. Nothing in there was
-back-filled at the end.
+The full list — Product, UX/UI, and CI/release — lives in
+[`docs/next-steps.md`](docs/next-steps.md): everything I'd build if this weren't a
+demo, not summarized here so the two copies can't drift apart.
 
 ---
 
@@ -420,7 +430,7 @@ back-filled at the end.
 
 Built with **Claude Code** (Opus). The prompts are committed, unedited, at
 [`docs/prompts/`](docs/prompts/), and the standing rules the agent works under are in
-[`AGENTS.md`](AGENTS.md) — that file is the interesting artefact, and it is law rather
+[`AGENTS.md`](AGENTS.md) — that file is the interesting artifact, and it is law rather
 than advice.
 
 **Workflow:** spec-first prompt → tiered execution (must-ship before nice-to-have) →

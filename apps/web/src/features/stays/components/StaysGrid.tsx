@@ -52,7 +52,7 @@ export function StaysGrid({ stays, trip = {}, className }: StaysGridProps) {
             // `once` via viewport detection — only reveal on first scroll into view
             viewport={{ once: true, margin: '0px 0px -100px 0px' }}
           >
-            <StayCard stay={stay} trip={trip} />
+            <StayCard stay={stay} trip={trip} className="h-full" />
           </motion.div>
         );
       })}

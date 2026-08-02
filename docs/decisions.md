@@ -1641,3 +1641,112 @@ decides the starting number, and re-seeding moves it). It was mutation-checked t
 that means anything for a reconciliation spec: `remove` was made to fire the `DELETE` and
 NOT update local state — the precise shape of a stale-cache bug — and the spec failed on
 the card that would not leave the list. Restored, green on desktop and mobile.
+
+## The deploy — copied rather than re-seeded, and the env file nothing was reading
+
+The Turso database behind
+[calator-web.vercel.app](https://calator-web.vercel.app) was populated from the local
+file, not from `db:seed:remote`. The two are not the same world: the fixture writes six
+bookings, and the local file held fourteen — the extra eight were made by hand through
+the UI while building, along with the favourites and guest reviews that came with them.
+`db:seed` is idempotent BY DELETION, so seeding the remote would have produced a
+demonstrably poorer database and called it a success. A row-for-row copy (parents before
+children on insert, children before parents on delete, so the foreign keys hold
+mid-copy) moved all 406 rows across, and every table was verified by hashing its sorted
+rows on both sides — counts alone would have missed a truncated column.
+
+Doing it surfaced a documentation defect that had been sitting in two files. Both this
+repo's README and AGENTS.md stated that the `:remote` scripts read `.env.turso` "via
+`node --env-file`". They do not, and never did: there is no `--env-file` flag, no
+`dotenv`, nothing, anywhere in the repo. `package.json` was the only place that claim
+could have been true and it says `node scripts/migrate.ts --remote`. The env file has to
+be exported by hand.
+
+The claim survived because the thing it was protecting is real and was never tested
+directly: the `:remote` scripts DO refuse to run against a `file:` URL, so the failure
+mode the sentence was written to describe — an absent env file silently migrating a
+throwaway file and reporting success — genuinely cannot happen. The guardrail was right;
+its stated mechanism was invented. That is the more dangerous kind of documentation
+error, because the reassuring half is true and testable and the false half only bites
+someone following the runbook literally. Both files now say what the code does, the
+runbook carries the `source` line it always needed, and wiring
+`--env-file-if-exists=.env.turso` onto the two scripts is first on "What I'd do next".
+
+## Storybook on the deploy — a route in front of a folder
+
+The design system is reachable at `/design-system` on the deployed app. It is the same
+`storybook-static` build that `pnpm --filter ui storybook` serves locally, copied into
+`apps/web/public/storybook/` by `apps/web/scripts/embed-storybook.mjs` immediately before
+`next build`.
+
+Three decisions are worth the ink.
+
+**Why it hangs off `apps/web`'s build rather than a root script or a `vercel.json`.** The
+Vercel project's Root Directory is not visible from the repo — there is no `.vercel/` link
+committed, so the build may be invoked as `turbo run build` at the root or as `apps/web`'s
+own `build` script. Only one hook fires under both, and it is the latter. The cost is that
+`apps/e2e` pays for it too: its config runs `pnpm --filter web build` before every suite.
+That is why the script reuses an existing Storybook build instead of always rebuilding —
+and staleness cannot bite where it matters, because CI and Vercel always start from a
+clean tree and therefore always build fresh.
+
+**Why the copy happens BEFORE `next build`, stated plainly because the first attempt got
+it wrong.** Next reads `public/` while it builds; a directory that appears afterwards is
+not in the output. Copying afterwards produced a server that answered every
+`/storybook/*` URL with a 200 — which looked like success until the response headers were
+read: `Vary: rsc, next-router-state-tree` and font preloads on a request for a `.css` file
+are the App Router's 404 handler, not static serving. A green status code is not evidence
+that the right thing served it.
+
+**Why a Next route wraps a folder that can nearly serve itself.** Next serves `public/`
+verbatim, but only files — it does no directory-index resolution. `/storybook/index.html`
+is a 200; bare `/storybook` is a 404. So the un-routed path can never have a clean URL,
+and handing someone a link with `index.html` in it is handing them the implementation. The
+route also buys a typed `typedRoutes` entry, a title that joins the `%s · Călător`
+template, and `robots: noindex`. It sits deliberately OUTSIDE the `(app)` group: that
+layout supplies a header, a theme toggle and a favourites count, all of which would stack
+on top of a tool that has its own toolbar, its own theme switcher and its own opinion
+about the full viewport.
+
+It is linked from nowhere in the app, by request. `noindex` is the honest reading of
+"hidden" — unlisted, not secured. Anyone with the path can open it, which is the intent:
+it is a portfolio surface for a reviewer, and nothing on it reads data or accepts input.
+
+## Dates in the search filters — the calendar that must not disable anything
+
+The panel could already narrow by type, city, price and guests; `/api/stays` could
+already narrow by availability. Nothing joined the two. Probing the endpoint first
+settled how much work this was: no dates returns 24 stays, `2026-08-10 → 08-13` returns
+9, and `checkIn` on its own returns 24 — the range is honoured only when both ends
+arrive. So the backend was finished and this was a UI change.
+
+**The calendar disables the past and nothing else, which looks like an omission and is
+not.** A stay's own booking panel greys out the nights that stay is taken, because it is
+looking at ONE stay. This panel is filtering two dozen, each with its own blackouts, and
+a night that is taken at half of them is free at the other half. Disabling it would hide
+the results the search exists to find. The narrowing is done by the result count instead
+— which is what the endpoint is doing with the range regardless.
+
+**Half a range is dropped rather than applied, and the panel says so out loud.** Since a
+lone `checkIn` filters nothing, applying one would pin an inert parameter into the URL
+and hand it onward to the stay card's details link. `fromDraft` drops it; a line under
+the grid explains why, because a traveller who picks one date, presses Apply and watches
+the count sit still has otherwise been given no way to tell a constraint from a bug.
+
+**Two defects the tests found before a person could.** react-day-picker's `addToRange`
+answers the FIRST click with `{ from: d, to: d }` unless `min` is set — a complete range
+spanning zero nights, which reads as finished everywhere downstream and would post
+`checkIn=checkOut` to an endpoint whose schema refines `checkIn < checkOut` and answers
+with a 400. `min={1}` fixes the picker; `hasCompleteRange` also requires a night between
+the ends, so the invariant holds even if the control is swapped out. Separately, the grid
+does not follow `selected` — a shared `?checkIn=2026-12-20` opened on the current month
+with the selection two months out of view, looking as though nothing were applied.
+`defaultMonth` opens it on the right month, and only the initial one: after mount the
+traveller is browsing, and yanking the grid back would fight them.
+
+**The fields moved into their own file first.** `StaysFilterSheet` mounts the same
+controls twice — once in the phone's sheet, once in the inline panel from `lg` up — and
+they were written out twice, character for character. Adding a calendar would have meant
+adding it twice and hoping. The desktop aside went from `lg:w-64` to `lg:w-84` because
+the grid is intrinsically 252px wide and will not shrink: 252 + 48px of padding needs
+336, and 256 was not enough.

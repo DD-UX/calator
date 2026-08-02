@@ -261,6 +261,32 @@
 }
 
 /**
+ * A pointer over anything that can be pressed.
+ *
+ * Tailwind v3's preflight set `cursor: pointer` on buttons; v4 dropped it to match the
+ * real browser default, which is `cursor: default`. Nothing in this kit ever asked for
+ * the cursor explicitly, so the upgrade quietly took the hand away from every control in
+ * the product at once — the theme toggle, Apply, every primary CTA — and left it only on
+ * the four places that happened to spell `cursor-pointer` out by hand.
+ *
+ * This is Tailwind's own documented remedy for the change, and it belongs in the kit's
+ * sheet rather than in eighteen `className` strings: a rule states the intent once and
+ * covers the component nobody has written yet, whereas eighteen copies only need to be
+ * forgotten once. Storybook imports this file too, so the workbench and the app agree.
+ *
+ * `:not(:disabled)` keeps it off dead controls, whose `cursor-not-allowed` is set by the
+ * shared disabled treatment in `lib/disabled.ts`. Anchors are left alone — the user-agent
+ * stylesheet already gives `a[href]` a pointer, and this rule must not start claiming
+ * elements that only look interactive.
+ */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/**
  * Wire tokens into Tailwind v4 utilities.
  *
  * @theme inline allows theme switching via [data-theme] without a rebuild.

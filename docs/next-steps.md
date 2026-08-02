@@ -4,6 +4,8 @@ Here is a full list of things I would love to do next if this were a real produc
 
 ## Product
 
+- **Host-side stay management:** the obvious one, and it's not built: a host flow to
+  create, edit, and publish or unpublish a stay from within the platform itself.
 - **Guest checkout:** allow booking a stay without an account.
 - **OTP login:** lightweight, secure sign-in in place of the demo cookie identity.
 - **Anonymous favorites:** for logged-out visitors, store favorites in the browser
@@ -17,12 +19,27 @@ Here is a full list of things I would love to do next if this were a real produc
   mobile) plus a link to explore more of that type in that location on `/stays`.
   Anonymous visitors see a random world location per type; logged-in visitors see a
   recurring/recent one.
+- **Map search view:** on `/stays`, a map view as an alternative to the card grid, an
+  interactive map taking most of the screen with a compact results list alongside it,
+  rather than another sort on the current cards. Pins carry the nightly price and a
+  badge for the property type. Tapping a pin opens a small popover on top of the map
+  with a richer excerpt and a CTA into the stay, opening in the same tab: the applied
+  search already lives in the URL and is back-button-safe, so nothing is lost by
+  returning, and a new window would only add friction and noise to the booking flow.
+- **Area map on stay details:** swap the static location photo for a map of the
+  surrounding area, rendered as a static image by default to save resources, becoming
+  an actual interactive map on click so a visitor can pan around and read more about
+  what's nearby.
 - **Stay comparison, atomic:** from a stay's details page, compare it against another
   single stay.
 - **Stay comparison, multi:** select several stays, chart them against customizable
   filters, with AI inferring the best pick from the visitor's preferences.
 - **Host messaging:** a chat between guest and host once a booking is reserved, so
   either side can propose a new date and the other can accept.
+- **Guest qualification scoring:** when a guest is reviewed (building on the seeded,
+  currently read-only guest reviews), require a qualification score alongside it; let a
+  host scope a stay's visibility to guests above a chosen qualification threshold:
+  targeted content instead of a fully open catalog.
 - **AI concierge chat:** describe what you want, get back a short, vetted, low-noise
   list to pick from. Needs a vector representation of places (fed by general place
   data) to infer "taste" well.
@@ -50,6 +67,8 @@ Here is a full list of things I would love to do next if this were a real produc
   someone browsing stays from bed.
 - **Fix:** filter validation, max can't be set lower than min.
 - **Fix:** the booking-confirmed code's copy button on the confirmation screen.
+- **Fix:** the review star control's hover state, so hovering a star lights up every
+  star before it too; right now only the hovered star itself looks active.
 - **Finish the touch targets.** The heart is 44px and pagination is 40px, but the
   theme toggle (40px) and the account chip (32px) stop short of the 44px HIG bar.
   Both clear WCAG 2.2 AA's 24×24 already, so this is polish, not a defect.

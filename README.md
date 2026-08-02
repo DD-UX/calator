@@ -296,8 +296,7 @@ test could see — because the unit tests mock the very hooks that carried them.
 never re-fetched when the URL changed, so filtering and paging rewrote the address bar
 while the grid sat frozen; and `useAsyncResource` reported "loaded, zero results" on its
 first render, so every list server-rendered its empty state before it had asked a
-question. Both are fixed, both have regression tests, and the second is written up in
-[`docs/decisions.md`](docs/decisions.md).
+question. Both are fixed, both have regression tests.
 
 ---
 
@@ -339,7 +338,7 @@ Commits are [Conventional Commits](https://www.conventionalcommits.org). Version
 **milestones, not pushes** — a phase lands, the gate is green, and `pnpm release` reads
 the commits since the last tag, writes the [`CHANGELOG.md`](./CHANGELOG.md) section,
 bumps the version and cuts an annotated tag. `scripts/release.mjs` is ~200 lines and
-never pushes; see [decisions](./docs/decisions.md#releases) for why not `semantic-release`.
+never pushes.
 
 CI runs three independent jobs so one push reports everything that is wrong: `verify`
 (format → typecheck → lint → unit → build), `e2e`, and `a11y`. All three run against a
@@ -420,31 +419,9 @@ not secured — nothing there reads data or accepts input.
 
 ## What I'd do next
 
-In the order I would actually do it.
-
-1. **Load the env file the deploy runbook writes.** The `:remote` scripts refuse a local
-   target but do not _read_ anything, so `.env.turso` has to be exported by hand — a
-   `node --env-file-if-exists` on those two scripts would close the gap. It is one line;
-   it is first on this list because a runbook step that needs an undocumented `source`
-   in front of it is how a working deploy still reads as broken.
-2. **Finish the touch targets.** The heart is now 44px and pagination went 32px → 40px, but
-   the remaining icon affordances stop short of the 44px HIG bar: the theme toggle is 40px
-   and the account chip is 32px tall. All of them clear WCAG 2.2 AA's 24×24, so this is
-   polish rather than a defect — but it is a density change across both themes and every
-   story, which is why the rest was left rather than half-done.
-3. **A real availability index.** `GET /api/stays` filters availability in application code
-   before counting and paginating, which is correct and does not scale: it reads every
-   candidate stay's blocked ranges per request. At two dozen stays it is free; the fix is a
-   date-range index and a SQL-side `NOT EXISTS`, and it wants a dataset big enough to
-   measure.
-4. **Compare drawer** — the one Tier C feature, cut wholesale rather than shipped thin.
-5. **Payments and auth, honestly.** Both are mocked and labelled as mocks. Making either
-   real is integration work, not design work, and it would have crowded out the parts of
-   this build that show judgement.
-
-Cuts are recorded as they were made in [`docs/checklist.md`](docs/checklist.md) — `[x]`
-done, `[~]` partial with the reason, `[–]` deliberately not done. Nothing in there was
-back-filled at the end.
+The full list — Product, UX/UI, and CI/release — lives in
+[`docs/next-steps.md`](docs/next-steps.md): everything I'd build if this weren't a
+demo, not summarized here so the two copies can't drift apart.
 
 ---
 
@@ -452,7 +429,7 @@ back-filled at the end.
 
 Built with **Claude Code** (Opus). The prompts are committed, unedited, at
 [`docs/prompts/`](docs/prompts/), and the standing rules the agent works under are in
-[`AGENTS.md`](AGENTS.md) — that file is the interesting artefact, and it is law rather
+[`AGENTS.md`](AGENTS.md) — that file is the interesting artifact, and it is law rather
 than advice.
 
 **Workflow:** spec-first prompt → tiered execution (must-ship before nice-to-have) →

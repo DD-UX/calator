@@ -10,6 +10,12 @@ when a phase lands and the full gate is green.
 
 ## [Unreleased]
 
+## [1.0.2] — 2026-08-02
+
+### Documentation
+
+- expand next-steps with detailed product ideas and fixes (`4d2c93b`)
+
 ## [1.0.1] — 2026-08-02 — The filters tell the truth — prices in the unit the API reads, and dates that travel
 
 ### Added
@@ -347,3 +353,4 @@ three cannot drift apart. No product code yet.
 [0.5.1]: https://github.com/DD-UX/calator/compare/v0.5.0...v0.5.1
 [1.0.0]: https://github.com/DD-UX/calator/compare/v0.5.1...v1.0.0
 [1.0.1]: https://github.com/DD-UX/calator/compare/v1.0.0...v1.0.1
+[1.0.2]: https://github.com/DD-UX/calator/compare/v1.0.1...v1.0.2

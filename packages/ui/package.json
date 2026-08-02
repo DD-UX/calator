@@ -1,6 +1,6 @@
 {
   "name": "@calator/ui",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Design system: --cal-* tokens (classic + neon), shadcn-based primitives, motion vocabulary, Storybook.",

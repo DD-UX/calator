@@ -33,10 +33,6 @@ Here is a full list of things I would love to do next if this were a real produc
 
 ## UX/UI
 
-- **Date range picker on `/stays`:** currently only available on the stay details
-  page.
-- **Persist the selected date range** from `/stays` into the stay details page when
-  opening a card from search results.
 - **Predictive locations:** autocomplete on the location field in the filters.
 - **Persistent search:** desktop, always visible in the top bar; mobile, a CTA that
   expands the top bar into a full search input.

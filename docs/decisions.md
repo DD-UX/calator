@@ -1711,3 +1711,42 @@ about the full viewport.
 It is linked from nowhere in the app, by request. `noindex` is the honest reading of
 "hidden" — unlisted, not secured. Anyone with the path can open it, which is the intent:
 it is a portfolio surface for a reviewer, and nothing on it reads data or accepts input.
+
+## Dates in the search filters — the calendar that must not disable anything
+
+The panel could already narrow by type, city, price and guests; `/api/stays` could
+already narrow by availability. Nothing joined the two. Probing the endpoint first
+settled how much work this was: no dates returns 24 stays, `2026-08-10 → 08-13` returns
+9, and `checkIn` on its own returns 24 — the range is honoured only when both ends
+arrive. So the backend was finished and this was a UI change.
+
+**The calendar disables the past and nothing else, which looks like an omission and is
+not.** A stay's own booking panel greys out the nights that stay is taken, because it is
+looking at ONE stay. This panel is filtering two dozen, each with its own blackouts, and
+a night that is taken at half of them is free at the other half. Disabling it would hide
+the results the search exists to find. The narrowing is done by the result count instead
+— which is what the endpoint is doing with the range regardless.
+
+**Half a range is dropped rather than applied, and the panel says so out loud.** Since a
+lone `checkIn` filters nothing, applying one would pin an inert parameter into the URL
+and hand it onward to the stay card's details link. `fromDraft` drops it; a line under
+the grid explains why, because a traveller who picks one date, presses Apply and watches
+the count sit still has otherwise been given no way to tell a constraint from a bug.
+
+**Two defects the tests found before a person could.** react-day-picker's `addToRange`
+answers the FIRST click with `{ from: d, to: d }` unless `min` is set — a complete range
+spanning zero nights, which reads as finished everywhere downstream and would post
+`checkIn=checkOut` to an endpoint whose schema refines `checkIn < checkOut` and answers
+with a 400. `min={1}` fixes the picker; `hasCompleteRange` also requires a night between
+the ends, so the invariant holds even if the control is swapped out. Separately, the grid
+does not follow `selected` — a shared `?checkIn=2026-12-20` opened on the current month
+with the selection two months out of view, looking as though nothing were applied.
+`defaultMonth` opens it on the right month, and only the initial one: after mount the
+traveller is browsing, and yanking the grid back would fight them.
+
+**The fields moved into their own file first.** `StaysFilterSheet` mounts the same
+controls twice — once in the phone's sheet, once in the inline panel from `lg` up — and
+they were written out twice, character for character. Adding a calendar would have meant
+adding it twice and hoping. The desktop aside went from `lg:w-64` to `lg:w-84` because
+the grid is intrinsically 252px wide and will not shrink: 252 + 48px of padding needs
+336, and 256 was not enough.

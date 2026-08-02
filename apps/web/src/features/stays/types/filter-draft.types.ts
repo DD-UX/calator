@@ -7,7 +7,7 @@ import type { StaysQueryType } from '@calator/schemas/api';
  */
 export type StaysFiltersType = Pick<
   StaysQueryType,
-  'type' | 'city' | 'minPrice' | 'maxPrice' | 'guests'
+  'type' | 'city' | 'minPrice' | 'maxPrice' | 'guests' | 'checkIn' | 'checkOut'
 >;
 
 /**
@@ -15,6 +15,11 @@ export type StaysFiltersType = Pick<
  * because every field is an `<input>`/`<select>` value, and a controlled input holds `''`
  * when empty rather than `undefined` — the distinction the draft→applied conversion has to
  * put back. Prices are in euros here, because the boxes are labelled `(€)`.
+ *
+ * The dates are the one pair that needs no conversion at all: `YYYY-MM-DD` is what the URL
+ * carries, what the schema validates, and what the calendar is handed after `toLocalDate`.
+ * `''` means "no date chosen", which is why they are strings here like everything else
+ * rather than `IsoDateType | undefined`.
  */
 export interface StaysFilterDraftType {
   type: string;
@@ -22,4 +27,6 @@ export interface StaysFilterDraftType {
   minPrice: string;
   maxPrice: string;
   guests: string;
+  checkIn: string;
+  checkOut: string;
 }

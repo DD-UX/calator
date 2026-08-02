@@ -11,6 +11,8 @@ describe('StaysFilterSheet', () => {
     minPrice: undefined,
     maxPrice: undefined,
     guests: undefined,
+    checkIn: undefined,
+    checkOut: undefined,
   };
 
   it('initializes draft state from the applied filters', () => {
@@ -230,6 +232,96 @@ describe('StaysFilterSheet', () => {
       minPrice: undefined,
       maxPrice: undefined,
       guests: undefined,
+      checkIn: undefined,
+      checkOut: undefined,
     });
   });
+
+  it('applies a whole range as the ISO dates the query string carries', async () => {
+    // Why this matters: the dates are the one filter that travels PAST the search — the
+    // stay cards read them back out of the URL and hand them to the details page, which
+    // prefills the booking panel from them. `YYYY-MM-DD` end to end, no conversion.
+    const onApply = vi.fn();
+    render(<StaysFilterSheet filters={defaultFilters} onApply={onApply} onClear={vi.fn()} />);
+
+    const [first, second] = openDays();
+    if (!first || !second) throw new Error('Not enough selectable days');
+    await userEvent.click(first);
+    await userEvent.click(second);
+
+    const applyButton = screen.getAllByRole('button', { name: /apply/i })[0];
+    if (!applyButton) throw new Error('Apply button not found');
+    await userEvent.click(applyButton);
+
+    const applied = onApply.mock.calls[0]?.[0];
+    expect(applied.checkIn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(applied.checkOut).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(applied.checkIn < applied.checkOut).toBe(true);
+  });
+
+  it('applies nothing when only one end was picked', async () => {
+    // `/api/stays` narrows by availability only when it has both ends — a lone `checkIn`
+    // returns every stay. Applying it would pin an inert parameter into the shared URL
+    // and pass it onward to the details link as though it were a chosen trip.
+    const onApply = vi.fn();
+    render(<StaysFilterSheet filters={defaultFilters} onApply={onApply} onClear={vi.fn()} />);
+
+    const [first] = openDays();
+    if (!first) throw new Error('No selectable day');
+    await userEvent.click(first);
+
+    const applyButton = screen.getAllByRole('button', { name: /apply/i })[0];
+    if (!applyButton) throw new Error('Apply button not found');
+    await userEvent.click(applyButton);
+
+    expect(onApply.mock.calls[0]?.[0].checkIn).toBeUndefined();
+    expect(onApply.mock.calls[0]?.[0].checkOut).toBeUndefined();
+  });
+
+  it('shows an applied range from the URL as a selected range in the grid', () => {
+    render(
+      <StaysFilterSheet
+        filters={{ ...defaultFilters, checkIn: '2099-06-10', checkOut: '2099-06-12' }}
+        onApply={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    );
+
+    const selected = Array.from(
+      document.querySelectorAll<HTMLTableCellElement>('td[data-day][data-selected="true"]'),
+    ).map((cell) => cell.dataset.day);
+
+    expect(selected).toContain('2099-06-10');
+    expect(selected).toContain('2099-06-12');
+  });
+
+  it('drops the dates too when the applied filters are cleared from outside the panel', () => {
+    /*
+     * The same resync as the city box, extended to the one filter that can empty the
+     * results on its own. "Clear all filters" in the empty state calls the page's handler
+     * directly, and that handler now clears `checkIn`/`checkOut` as well — a panel still
+     * showing the range would be advertising a filter nothing is applying.
+     */
+    const { rerender } = render(
+      <StaysFilterSheet
+        filters={{ ...defaultFilters, checkIn: '2099-06-10', checkOut: '2099-06-12' }}
+        onApply={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole('button', { name: /clear dates/i }).length).toBeGreaterThan(0);
+
+    rerender(<StaysFilterSheet filters={defaultFilters} onApply={vi.fn()} onClear={vi.fn()} />);
+
+    expect(screen.queryByRole('button', { name: /clear dates/i })).not.toBeInTheDocument();
+    expect(document.querySelector('td[data-selected="true"]')).toBeNull();
+  });
 });
+
+/** Every day the grid is currently offering — the past is disabled, so these are future. */
+function openDays() {
+  return Array.from(
+    document.querySelectorAll<HTMLButtonElement>('td[data-day] button:not([disabled])'),
+  );
+}

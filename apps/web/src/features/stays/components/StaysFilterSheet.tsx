@@ -21,6 +21,7 @@ import {
 } from '@calator/ui/components/Sheet';
 
 import { STAY_TYPE_LABEL } from '../constants/type.constants.ts';
+import { fromEuroInput, toEuroInput } from '../helpers/price-input.helpers.ts';
 
 /**
  * The filter panel — a Sheet on mobile, inline from `lg` up.
@@ -33,6 +34,12 @@ import { STAY_TYPE_LABEL } from '../constants/type.constants.ts';
  * WHY A SEPARATE COMPONENT: this is the one place in the feature that holds stateful
  * draft logic. Extracting it here keeps the page component thin (import and compose
  * only, per AGENTS.md).
+ *
+ * PRICE IS IN CENTS ON THE WIRE AND EUROS IN THE BOX. `filters.minPrice`/`maxPrice`
+ * arrive from the URL in cents, because that is what `/api/stays` compares against
+ * `nightly_price_cents`; the inputs are labelled `(€)` and hold euros, because that is
+ * what a person types. `price-input.helpers.ts` is the only crossing between the two —
+ * see the regression note there.
  */
 
 export interface StaysFilterSheetProps {
@@ -56,16 +63,16 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
   // Draft state — local until Apply is pressed.
   const [draftType, setDraftType] = useState(filters.type ?? '');
   const [draftCity, setDraftCity] = useState(filters.city ?? '');
-  const [draftMinPrice, setDraftMinPrice] = useState(filters.minPrice?.toString() ?? '');
-  const [draftMaxPrice, setDraftMaxPrice] = useState(filters.maxPrice?.toString() ?? '');
+  const [draftMinPrice, setDraftMinPrice] = useState(toEuroInput(filters.minPrice));
+  const [draftMaxPrice, setDraftMaxPrice] = useState(toEuroInput(filters.maxPrice));
   const [draftGuests, setDraftGuests] = useState(filters.guests?.toString() ?? '');
 
   // Sync draft state when applied filters change from outside (e.g. Clear All button).
   const resetDraft = () => {
     setDraftType(filters.type ?? '');
     setDraftCity(filters.city ?? '');
-    setDraftMinPrice(filters.minPrice?.toString() ?? '');
-    setDraftMaxPrice(filters.maxPrice?.toString() ?? '');
+    setDraftMinPrice(toEuroInput(filters.minPrice));
+    setDraftMaxPrice(toEuroInput(filters.maxPrice));
     setDraftGuests(filters.guests?.toString() ?? '');
   };
 
@@ -73,8 +80,8 @@ export function StaysFilterSheet({ filters, onApply, onClear }: StaysFilterSheet
     onApply({
       type: draftType ? (draftType as StayTypeType) : undefined,
       city: draftCity || undefined,
-      minPrice: draftMinPrice ? Number(draftMinPrice) : undefined,
-      maxPrice: draftMaxPrice ? Number(draftMaxPrice) : undefined,
+      minPrice: fromEuroInput(draftMinPrice),
+      maxPrice: fromEuroInput(draftMaxPrice),
       guests: draftGuests ? Number(draftGuests) : undefined,
     });
     setOpen(false);

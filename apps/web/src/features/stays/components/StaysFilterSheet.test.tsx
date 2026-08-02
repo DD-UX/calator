@@ -102,8 +102,15 @@ describe('StaysFilterSheet', () => {
     expect(headings.length).toBeGreaterThan(0);
   });
 
-  it('converts price strings to numbers when applying', async () => {
-    // Why this matters: Input values are strings; the query schema expects numbers.
+  it('converts the euros in the box to the cents the API compares against', async () => {
+    /*
+     * Why this matters: the box is labelled "Price per night (€)" and the API compares
+     * `minPrice`/`maxPrice` against `nightly_price_cents`. This assertion used to expect
+     * `minPrice: 50` — it faithfully described a component that shipped the typed number
+     * untouched, which is how a €50–€150 search became a 50–150 CENT search and returned
+     * nothing. A test that agrees with the bug is worse than no test, so the unit is the
+     * assertion now.
+     */
     const onApply = vi.fn();
     render(<StaysFilterSheet filters={defaultFilters} onApply={onApply} onClear={vi.fn()} />);
 
@@ -119,10 +126,25 @@ describe('StaysFilterSheet', () => {
     expect(onApply).toHaveBeenCalledWith({
       type: undefined,
       city: undefined,
-      minPrice: 50,
-      maxPrice: 150,
+      minPrice: 5000,
+      maxPrice: 15000,
       guests: undefined,
     });
+  });
+
+  it('shows applied cents back as euros in the box', async () => {
+    // The other half of the same boundary: a shared `?minPrice=5000` URL has to open the
+    // panel showing "50", not "5000", or the filter reads as ten times what it applied.
+    render(
+      <StaysFilterSheet
+        filters={{ ...defaultFilters, minPrice: 5000, maxPrice: 15000 }}
+        onApply={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByLabelText(/minimum price/i)[0]).toHaveValue(50);
+    expect(screen.getAllByLabelText(/maximum price/i)[0]).toHaveValue(150);
   });
 
   it('passes undefined for empty fields instead of empty strings', async () => {

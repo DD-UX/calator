@@ -7,7 +7,7 @@ Here is a full list of things I would love to do next if this were a real produc
 - **Host-side stay management:** the obvious one, and it's not built: a host flow to
   create, edit, and publish or unpublish a stay from within the platform itself.
 - **Guest checkout:** allow booking a stay without an account.
-- **OTP login:** lightweight, secure sign-in in place of the demo cookie identity.
+- **OTP login:** lightweight, secure sign-in in place.
 - **Anonymous favorites:** for logged-out visitors, store favorites in the browser
   (local storage); reconcile into the account on sign-up.
 - **My bookings / trips hub:** the list of stays already booked, with the next
